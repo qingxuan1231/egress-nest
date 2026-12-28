@@ -22,6 +22,7 @@ import 'kernel.dart';
 import 'l10n.dart';
 import 'models.dart';
 import 'pac.dart';
+import 'platform/app_update.dart';
 import 'platform/desktop_shell.dart';
 import 'port_row_phase.dart';import 'platform/proc_list.dart';
 import 'platform/win_host.dart';

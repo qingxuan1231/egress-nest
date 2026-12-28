@@ -28,6 +28,82 @@ class _AboutPage extends StatelessWidget {
       ? 'v$kBuildVersion'
       : 'v$kBuildVersion+$kBuildNumber';
 
+  /// 检查本应用自己的新版本：直连不行就借用正在跑的本机端口重试一次。
+  /// 只做提示，不自动下载、不自动安装。
+  Future<void> _checkUpdate(BuildContext context) async {
+    final ports = state.alivePorts.toList()..sort();
+    AppRelease? rel;
+    List<String> lines;
+    var newer = false;
+    try {
+      rel = await fetchLatestRelease(proxyPorts: ports.take(3).toList());
+      newer = isNewerVersion(rel.version, kBuildVersion);
+      lines = <String>[
+        L.f('当前版本：{0}', [_versionText]),
+        L.f('最新版本：{0}', [rel.tag]),
+        if (newer)
+          L.f('有新版本 {0}：可以去发版页下载安装包，覆盖安装即可（配置与订阅沿用）。', [rel.tag])
+        else
+          L.s('已经是最新版本。'),
+        L.s('版本来自本仓库的 GitHub Releases，只作提示。'),
+      ];
+    } catch (e) {
+      lines = <String>[
+        L.f('检查失败：{0}', ['$e']),
+        L.s('可以手动到仓库发版页查看。'),
+      ];
+    }
+    if (!context.mounted) return;
+    final open = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(L.s('检查更新')),
+        content: SizedBox(
+          width: 560,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (final line in lines)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: MphSpace.xs),
+                  child: SelectableText(
+                    line,
+                    style: TextStyle(
+                      color: newer ? kGreen : kTextDim,
+                      fontSize: MphTextSize.micro,
+                      height: 1.6,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(L.s('关闭')),
+          ),
+          if (rel != null && rel.pageUrl.isNotEmpty)
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text(L.s('打开发版页')),
+            ),
+        ],
+      ),
+    );
+    if (open == true && rel != null) {
+      await _openUrl(rel.pageUrl);
+    }
+  }
+
+  /// 用系统默认浏览器打开链接（rundll32 注册的 URL 协议处理，不依赖额外插件）
+  static Future<void> _openUrl(String url) async {
+    try {
+      await Process.run('rundll32', <String>['url.dll,FileProtocolHandler', url]);
+    } catch (_) {}
+  }
+
   @override
   Widget build(BuildContext context) {
     final dirs = <(String, String)>[
@@ -102,6 +178,15 @@ class _AboutPage extends StatelessWidget {
                             color: kIdle,
                           ),
                         ],
+                      ),
+                      const SizedBox(height: MphSpace.s6),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: _GhostButton(
+                          label: L.s('检查更新'),
+                          icon: Icons.system_update_alt_rounded,
+                          onTap: () => _checkUpdate(context),
+                        ),
                       ),
                     ],
                   ),

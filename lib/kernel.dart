@@ -10,6 +10,7 @@ import 'package:ffi/ffi.dart';
 import 'package:path/path.dart' as p;
 
 import 'models.dart';
+import 'geodata.dart';
 
 /// 找内核：设置里的自定义路径 > 程序目录 bin/ > 程序目录 > PATH
 String? resolveKernelPath(String custom) {
@@ -308,6 +309,14 @@ Future<int> spawnKernelHidden({
 
 // ---------------------------------------------------------------- REST
 
+/// 配置自检结果：ok 为 true 时 message 是空串，false 时是内核的原话
+class KernelConfigTest {
+  const KernelConfigTest({required this.ok, required this.message});
+
+  final bool ok;
+  final String message;
+}
+
 class KernelApi {
   /// 调内核的 external-controller（只走直连，不受任何代理影响）
   static Future<Map<String, dynamic>?> request(
@@ -355,6 +364,59 @@ class KernelApi {
     } finally {
       client.close(force: true);
     }
+  }
+
+  /// 配置自检（`mihomo -t`）：起内核之前先把「配置根本加载不了」这件事抓出来。
+  ///
+  /// 真机 2026-12-29：GeoSite.dat 是半截文件，内核启动 0.2 秒就 fatal 退出，
+  /// 界面只能等满 15 秒说一句「内核在 15 秒内没有就绪」。现在先自检，
+  /// 把内核自己的原话（例如 `list gfw not found in GeoSite.dat`）直接抛给用户。
+  static Future<KernelConfigTest> testConfig({
+    required String exe,
+    required String dir,
+    required String configPath,
+    Duration timeout = const Duration(seconds: 20),
+  }) async {
+    final logPath = p.join(dir, 'core-test.log');
+    try {
+      final old = File(logPath);
+      if (old.existsSync()) old.deleteSync();
+    } catch (_) {}
+    int pid;
+    try {
+      pid = await spawnKernelHidden(
+        exe: exe,
+        args: ['-d', dir, '-f', configPath, '-t'],
+        workingDir: dir,
+        logPath: logPath,
+      );
+    } catch (err) {
+      return KernelConfigTest(ok: false, message: '配置自检起不来：$err');
+    }
+    final deadline = DateTime.now().add(timeout);
+    while (DateTime.now().isBefore(deadline) && isPidAlive(pid)) {
+      await Future<void>.delayed(const Duration(milliseconds: 120));
+    }
+    if (isPidAlive(pid)) {
+      // 只杀自己刚 spawn 的这个 PID
+      killPid(pid);
+      return KernelConfigTest(
+        ok: false,
+        message: '配置自检 ${timeout.inSeconds} 秒没结束（内核可能卡在读规则集/下载数据）',
+      );
+    }
+    var text = '';
+    try {
+      text = utf8.decode(File(logPath).readAsBytesSync(), allowMalformed: true);
+    } catch (_) {}
+    if (text.contains('test is successful')) {
+      return const KernelConfigTest(ok: true, message: '');
+    }
+    final line = kernelFatalLine(text);
+    return KernelConfigTest(
+      ok: false,
+      message: line.isEmpty ? '配置自检失败（内核没有留下错误行）' : line,
+    );
   }
 
   /// 等内核控制端口就绪（最多 15 秒）

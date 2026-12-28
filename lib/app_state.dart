@@ -10,6 +10,7 @@ import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 
 import 'config_gen.dart';
+import 'geodata.dart';
 import 'kernel.dart';
 import 'l10n.dart';
 import 'models.dart';
@@ -2830,6 +2831,56 @@ if (\$p.CommandLine -like '*instances*$instId*') {
 
       final configPath = p.join(dir, 'config.yaml');
       File(configPath).writeAsStringSync(configText);
+
+      // 起内核前先自检 + 地理数据自愈（用户 2026-12-29 真机：荣耀 MagicBook 单端口起不来）。
+      // 整包配置里有 `geosite: [gfw]` / GEOSITE / GEOIP，而 bin 里不带地理数据时，
+      // 内核会自己联网去下，下到半截（3.7MB 的 GeoSite.dat 没有 gfw 列表）就
+      // `level=fatal: Parse config error ... list gfw not found`，0.2 秒退出；
+      // 界面只等到一句「内核在 15 秒内没有就绪」。现在的口径：
+      //   1. 缺数据/数据不对：先用随包副本补，再走镜像下；
+      //   2. 补完仍自检不过：强制换一份再试；
+      //   3. 还不过：把内核原话直接抛出来，不再让用户猜。
+      if (configNeedsGeodata(configText)) {
+        final seed = seedGeodataDir(kernel);
+        final pre = await ensureGeodata(instanceDir: dir, seedDir: seed);
+        if (!pre.ok) {
+          throw StateError(
+            '地理数据缺失：${pre.error}'
+            '（配置里用到 geosite/geoip，缺了内核必然起不来）',
+          );
+        }
+        if (pre.note.isNotEmpty) {
+          _egressLog('$id 地理数据自愈：${pre.note}（${geodataSummary(dir)}）');
+        }
+        var test = await KernelApi.testConfig(
+          exe: kernel,
+          dir: dir,
+          configPath: configPath,
+        );
+        if (!test.ok) {
+          // 自检不过：先把「看着有、其实解不开」的地理数据整个换掉再试一次
+          final heal = await ensureGeodata(
+            instanceDir: dir,
+            seedDir: seed,
+            force: true,
+          );
+          if (heal.ok) {
+            _egressLog('$id 配置自检没过（${test.message}），已强制替换地理数据：${heal.note}');
+            test = await KernelApi.testConfig(
+              exe: kernel,
+              dir: dir,
+              configPath: configPath,
+            );
+          }
+        }
+        if (!test.ok) {
+          throw StateError(
+            '配置自检没过：${test.message}'
+            '（内核自检日志：instances\\$id\\core-test.log；'
+            '要用到的 geosite 列表：${geositeListsIn(configText).join('/')}）',
+          );
+        }
+      }
 
       final pid = await spawnKernelHidden(
         exe: kernel,
@@ -5715,23 +5766,13 @@ if (\$p.CommandLine -like '*instances*$instId*') {
     return buffer.sublist(buffer.length - maxLines).join('\n');
   }
 
-  /// 从 core.log 取最后一条 fatal/error 行，用于「内核起不来」时给用户看真实原因
+  /// 从内核日志（core-test.log / core.log / core.err.log）取最后一条 fatal/error 行，
+  /// 用于「内核起不来」时给用户看真实原因，而不是只有一句「没有就绪」。
   String _coreFatalHint(String id) {
-    final logs = readLogs(id, maxLines: 60);
-    final hits = logs
-        .split('\n')
-        .where(
-          (line) =>
-              line.contains('level=fatal') || line.contains('level=error'),
-        )
-        .toList();
-    if (hits.isEmpty) return '';
-    var line = hits.last.trim();
-    final at = line.indexOf('msg=');
-    if (at >= 0) line = line.substring(at + 4);
-    line = line.replaceAll('"', '').replaceAll(RegExp(r'\s+'), ' ').trim();
-    if (line.isEmpty) return '';
-    return line.length > 160 ? '${line.substring(0, 160)}…' : line;
+    final dir = p.join(store.instancesDir, id);
+    final text = readKernelLogText(dir);
+    if (text.trim().isEmpty) return '';
+    return kernelFatalLine(text);
   }
 
   /// 外观模式：dark / light / system
