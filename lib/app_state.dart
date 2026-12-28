@@ -702,6 +702,9 @@ class AppState extends ChangeNotifier {
     await _reapOrphanKernels();
     // 兼容口：多实例第一个端口挪到 7897（只动老版本自动分配的 17890，用户手改过的不动）
     await migrateCompatPort();
+    // 控制口对齐（17891 ↔ 18891）：老版本把 18890 留给了第一个实例，
+    // 从 17890 起的控制口整体错位一格，这里在冷启动时挪回来，代理端口一律不动。
+    await alignCtrlPorts();
     await refreshKernel();
     // 解析订阅、建共享节点池（失败不影响启动，只是池子为空）
     try {
@@ -1890,6 +1893,37 @@ class AppState extends ChangeNotifier {
     _egressLog(compatPortNote);
   }
 
+  /// 控制口对齐：一个端口档案的「控制端口」就是「端口 + 1000」（17891 ↔ 18891）。
+  /// 老版本在 7897 继承 18890 之后，从 17890 起的控制口整体错位一格（17890 ↔ 18891），
+  /// 而且新档案还会撞到别人正在用的控制口。冷启动时统一挪回来：代理端口一律不动，
+  /// 只改控制口；撞到已被占用的号就顺延。
+  Future<void> alignCtrlPorts() async {
+    if (store.instances.isEmpty) return;
+    final ordered = [...store.instances]
+      ..sort((a, b) => a.port.compareTo(b.port));
+    // 先把所有代理端口占位：控制口绝不能落到别人的代理口上
+    final taken = <int>{for (final inst in ordered) inst.port};
+    var changed = 0;
+    for (final inst in ordered) {
+      var cand = inst.port + 1000;
+      if (cand > 65535) cand = inst.port - 1000;
+      for (var i = 0; i < 400 && taken.contains(cand); i++) {
+        cand += 1;
+        if (cand > 65535) cand = inst.port - 1000 + i + 1;
+      }
+      taken.add(cand);
+      if (inst.ctrlPort != cand) {
+        inst.ctrlPort = cand;
+        changed++;
+      }
+    }
+    if (changed == 0) return;
+    await store.save();
+    _egressLog(
+      '控制端口已按「端口 + 1000」对齐：$changed 个端口档案改了控制口（代理端口未动）',
+    );
+  }
+
   /// 新建端口档案时预填的端口：第一个档案用兼容口 7897（被占则顺延到 17890 起），
   /// 之后的档案一律从 17890 往后排，不再碰 7897。
   Future<({int port, String note})> pickInstancePort() async {
@@ -2677,6 +2711,24 @@ class AppState extends ChangeNotifier {
     for (final inst in changed) {
       _egressLog('端口重排：${inst.name} ${inst.port} → ${targets[inst.id]}');
       inst.port = targets[inst.id]!;
+    }
+    // 端口挪了，控制口要跟着挪（控制口 = 端口 + 1000），不然又是「对不上」。
+    // 正在跑的不动：内核还认着旧控制口，等它停了下次启动再对齐。
+    final reserved = <int>{for (final inst in store.instances) inst.port};
+    for (final inst in store.instances) {
+      if (runtimeOf(inst.id).running) reserved.add(inst.ctrlPort);
+    }
+    for (final inst in [...store.instances]
+      ..sort((a, b) => a.port.compareTo(b.port))) {
+      if (runtimeOf(inst.id).running) continue;
+      var cand = inst.port + 1000;
+      if (cand > 65535) cand = inst.port - 1000;
+      for (var i = 0; i < 400 && reserved.contains(cand); i++) {
+        cand += 1;
+        if (cand > 65535) cand = inst.port - 1000 + i + 1;
+      }
+      reserved.add(cand);
+      inst.ctrlPort = cand;
     }
     await store.save();
     notifyListeners();

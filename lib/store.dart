@@ -789,7 +789,15 @@ class AppStore {
             inst.id != ignoreId &&
             (inst.port == candidate || inst.ctrlPort == candidate),
       );
-      if (!used && await portFree(candidate, ignoreId: ignoreId)) {
+      // 控制口是「端口 + 1000」：这个位置的控制口被别人占了，就整格跳过，
+      // 否则会出现 17890 配 18891 这种对不上的情况。
+      final paired = candidate + 1000 <= 65535 ? candidate + 1000 : candidate - 1000;
+      final ctrlTaken = instances.any(
+        (inst) =>
+            inst.id != ignoreId &&
+            (inst.port == paired || inst.ctrlPort == paired),
+      );
+      if (!used && !ctrlTaken && await portFree(candidate, ignoreId: ignoreId)) {
         return candidate;
       }
       candidate += 1;

@@ -83,10 +83,13 @@ Future<void> showInstanceDialog(
               style: TextStyle(color: kText, fontSize: 17),
             ),
             content: SizedBox(
-              width: 560,
+              width: 600,
               child: Form(
                 key: formKey,
                 child: SingleChildScrollView(
+                  // 顶上留 8px 给浮动标签（否则第一行的「端口 / 控制端口」会被视口切掉半截），
+                  // 右边留 14px 给滚动条——不留这两块滚动条会压在输入框和按钮上。
+                  padding: const EdgeInsets.only(top: 8, right: 14),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -102,7 +105,7 @@ Future<void> showInstanceDialog(
                           ),
                           const SizedBox(width: 10),
                           SizedBox(
-                            width: 110,
+                            width: 128,
                             child: _Field(
                               controller: portCtl,
                               label: L.s('端口'),
@@ -112,7 +115,7 @@ Future<void> showInstanceDialog(
                           ),
                           const SizedBox(width: 10),
                           SizedBox(
-                            width: 110,
+                            width: 128,
                             child: _Field(
                               controller: ctrlCtl,
                               label: L.s('控制端口'),
