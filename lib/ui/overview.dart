@@ -13,6 +13,9 @@ final ButtonStyle _miniBtn = TextButton.styleFrom(
 /// 网格里不再出现「有内容的卡高、没内容的卡矮」（用户反馈的「每个实例高度不统一」）。
 const double _kInstanceCardHeight = 298;
 
+/// 端口速览列表右侧给滚动条留的空槽宽度：滚动条压在空槽上，不压最后一列的字
+const double kSpeedGutter = 10;
+
 /// 总览页：模式切换 + 全局指标 + 实例卡片网格（单端口模式下换成单端口工作台）
 ///
 /// 页头（模式切换/标题/状态/主操作）吸顶，正文只在下面滚；
@@ -633,7 +636,7 @@ class _MultiBody extends StatelessWidget {
             ),
             const SizedBox(width: MphSpace.s6),
             SizedBox(
-              width: 92,
+              width: 90,
               child: Tooltip(
                 message: switch (phase) {
                   PortRowPhase.retestBusy => L.s('正在经本端口实测出口 IP'),
@@ -670,7 +673,7 @@ class _MultiBody extends StatelessWidget {
             // 悬停看 ISP、ASN 与「IP 数据库标注、仅参考」的说明。
             // 竖排两行是为了不把行宽撑爆（三卡并排时每张卡只有三百来像素）。
             SizedBox(
-              width: 44,
+              width: 40,
               child: Tooltip(
                 message: exitOrgTip(m),
                 child: Column(
@@ -704,7 +707,7 @@ class _MultiBody extends StatelessWidget {
             const SizedBox(width: MphSpace.s6),
             // 延迟：没跑 / 没测都写明，不拿空格冒充 0 ms；与档案卡同一个数字
             SizedBox(
-              width: 46,
+              width: 42,
               child: Tooltip(
                 message: hasIp
                     ? L.f('{0}ms（经本端口实测，与端口档案一致）', [
@@ -776,16 +779,24 @@ class _MultiBody extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  Text(
-                    L.s('端口速览'),
-                    style: Theme.of(context).textTheme.titleSmall,
+                  Flexible(
+                    child: Text(
+                      L.s('端口速览'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.titleSmall,
+                    ),
                   ),
                   const SizedBox(width: MphSpace.s6),
-                  Text(
-                    L.f('{0} 个端口', [state.scaleInstances.length]),
-                    style: TextStyle(
-                      color: kTextFaint,
-                      fontSize: MphTextSize.micro,
+                  Flexible(
+                    child: Text(
+                      L.f('{0} 个端口', [state.scaleInstances.length]),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: kTextFaint,
+                        fontSize: MphTextSize.micro,
+                      ),
                     ),
                   ),
                   // 三列各 1/3 时卡片只有约 300 宽，这一行原来定宽 188 会顶出右边 14px；
@@ -802,6 +813,8 @@ class _MultiBody extends StatelessWidget {
                       ),
                     ),
                   ),
+                  // 与列表右侧空槽对齐，标题最后一列不压在滚动条下面
+                  const SizedBox(width: kSpeedGutter),
                 ],
               ),
               // 用户 2026-12-28：界面必须注明「类型是 IP 数据库标注、仅参考」。
@@ -853,7 +866,14 @@ class _MultiBody extends StatelessWidget {
                         child: Scrollbar(
                           thickness: 6,
                           radius: const Radius.circular(3),
-                          child: SingleChildScrollView(child: body(h)),
+                          // 滚动条画在滚动区右边缘上，会盖住最后一列（延迟/状态）。
+                          // 给滚动内容留出同宽的空槽，滚动条只压空白，不压字。
+                          child: SingleChildScrollView(
+                            child: Padding(
+                              padding: const EdgeInsets.only(right: kSpeedGutter),
+                              child: body(h),
+                            ),
+                          ),
                         ),
                       );
                     },
@@ -868,7 +888,12 @@ class _MultiBody extends StatelessWidget {
                   child: Scrollbar(
                     thickness: 6,
                     radius: const Radius.circular(3),
-                    child: SingleChildScrollView(child: body(rowH)),
+                    child: SingleChildScrollView(
+                      child: Padding(
+                        padding: const EdgeInsets.only(right: kSpeedGutter),
+                        child: body(rowH),
+                      ),
+                    ),
                   ),
                 ),
             ],
@@ -956,7 +981,16 @@ class _MultiBody extends StatelessWidget {
             maxColumns: 4,
             children: [
               for (final inst in state.scaleInstances)
-                _InstanceCard(key: ValueKey(inst.id), state: state, inst: inst),
+                _PortDropZone(
+                  key: ValueKey('drop:${inst.id}'),
+                  state: state,
+                  inst: inst,
+                  child: _InstanceCard(
+                    key: ValueKey(inst.id),
+                    state: state,
+                    inst: inst,
+                  ),
+                ),
             ],
           );
 
@@ -1166,6 +1200,81 @@ class _MultiBody extends StatelessWidget {
 /// 单个实例卡：状态 + 端口 + 出口 IP + 节点 + 实时速度 + 操作
 ///
 /// 卡面上只留最常用的三个动作，其余（测速/连接/复制 PAC/编辑/删除）进右键菜单和「更多」。
+class _PortDropZone extends StatefulWidget {
+  const _PortDropZone({
+    super.key,
+    required this.state,
+    required this.inst,
+    required this.child,
+  });
+
+  final AppState state;
+  final Instance inst;
+  final Widget child;
+
+  @override
+  State<_PortDropZone> createState() => _PortDropZoneState();
+}
+
+class _PortDropZoneState extends State<_PortDropZone> {
+  bool _busy = false;
+
+  /// 落卡 = 插到这个位置 → 按新顺序重排端口号（第一位固定兼容口 7897）
+  Future<void> _drop(String draggedId) async {
+    if (_busy || draggedId == widget.inst.id) return;
+    final ids = widget.state.store.orderedInstances
+        .map((item) => item.id)
+        .toList();
+    final from = ids.indexOf(draggedId);
+    final to = ids.indexOf(widget.inst.id);
+    if (from < 0 || to < 0 || from == to) return;
+    ids.removeAt(from);
+    ids.insert(to, draggedId);
+    setState(() => _busy = true);
+    try {
+      final msg = await widget.state.reorderInstances(ids);
+      if (mounted) toast(context, msg);
+    } catch (err) {
+      if (mounted) {
+        toast(
+          context,
+          err is StateError ? err.message : '$err',
+          error: true,
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // 第一个端口置顶不可移动：它既不是拖源，也不接受别人落到它头上
+    final pinned =
+        widget.state.store.orderedInstances.isNotEmpty &&
+        widget.state.store.orderedInstances.first.id == widget.inst.id;
+    return DragTarget<String>(
+      onWillAcceptWithDetails: (details) =>
+          !pinned && details.data != widget.inst.id,
+      onAcceptWithDetails: (details) => _drop(details.data),
+      builder: (context, candidates, rejected) {
+        final hot = candidates.isNotEmpty;
+        return AnimatedContainer(
+          duration: const Duration(milliseconds: 120),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(MphRadius.card),
+            border: Border.all(
+              color: hot ? kAccent : Colors.transparent,
+              width: hot ? MphStroke.focus : 0,
+            ),
+          ),
+          child: widget.child,
+        );
+      },
+    );
+  }
+}
+
 class _InstanceCard extends StatelessWidget {
   const _InstanceCard({super.key, required this.state, required this.inst});
 
@@ -1343,6 +1452,14 @@ class _InstanceCard extends StatelessWidget {
     final hasHist =
         metrics.upHist.any((v) => v > 0) || metrics.downHist.any((v) => v > 0);
 
+    // 第一个端口是兼容口 7897（Moltskin 等只扫常见口），必须是常驻的那个，
+    // 删掉就再也没法被扫到——菜单里直接灰掉，服务层再兜一次。
+    // 认「显示顺序的第一个」而不是 instances 列表第一个：列表是插入顺序，
+    // 改过端口的老实例会被排到后面（真机踩到：列出 香港2 导致锁错了卡）。
+    final firstLocked =
+        state.store.orderedInstances.isNotEmpty &&
+        state.store.orderedInstances.first.id == inst.id;
+
     final menu = <MphMenuAction>[
       if (!running)
         MphMenuAction(
@@ -1420,10 +1537,11 @@ class _InstanceCard extends StatelessWidget {
         () => showInstanceDialog(context, state, instance: inst),
       ),
       MphMenuAction(
-        L.s('删除'),
+        firstLocked ? L.s('删除（第一个端口不可删除）') : L.s('删除'),
         Icons.delete_outline_rounded,
         () => _delete(context),
-        danger: true,
+        danger: !firstLocked,
+        enabled: !firstLocked,
       ),
     ];
 
@@ -1536,6 +1654,62 @@ class _InstanceCard extends StatelessWidget {
                                   : (rt.status == InstStatus.error
                                         ? Icons.error_outline_rounded
                                         : Icons.pause_circle_outline_rounded)),
+                      ),
+                      // 拖这张卡去别的卡上 = 换位置 + 按新顺序重排端口号；
+                      // 第一个端口（兼容口）置顶不可移动，只画一把锁
+                      const SizedBox(width: 4),
+                      if (firstLocked)
+                        Tooltip(
+                          message: L.f(
+                            '兼容口 {0} · 已置顶，不可移动也不可删除',
+                            [inst.port],
+                          ),
+                          child: Icon(
+                            Icons.lock_outline_rounded,
+                            size: MphIcon.sm,
+                            color: kTextFaint,
+                          ),
+                        )
+                      else
+                        Draggable<String>(
+                        data: inst.id,
+                        dragAnchorStrategy: pointerDragAnchorStrategy,
+                        feedback: Material(
+                          color: Colors.transparent,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 6,
+                            ),
+                            decoration: BoxDecoration(
+                              color: kPanel,
+                              borderRadius: BorderRadius.circular(
+                                MphRadius.md,
+                              ),
+                              border: Border.all(color: kAccent),
+                            ),
+                            child: Text(
+                              L.f('{0} → 拖到这里换位置', [inst.name]),
+                              style: TextStyle(
+                                color: kText,
+                                fontSize: MphTextSize.body,
+                              ),
+                            ),
+                          ),
+                        ),
+                        child: Tooltip(
+                          message: L.s(
+                            '按住拖动：换位置，并按新顺序重排端口号（第一位固定兼容口 7897）',
+                          ),
+                          child: MouseRegion(
+                            cursor: SystemMouseCursors.grab,
+                            child: Icon(
+                              Icons.drag_indicator_rounded,
+                              size: MphIcon.sm,
+                              color: kTextFaint,
+                            ),
+                          ),
+                        ),
                       ),
                     ],
                   ),

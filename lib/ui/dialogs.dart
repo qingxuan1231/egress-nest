@@ -928,6 +928,40 @@ class _NodesDialogState extends State<_NodesDialog> {
   /// 正在单测的节点名（一行一个，互不影响）
   final Set<String> _measuring = {};
 
+  /// 钉住/星标/拉黑是存在实例偏好里的，改完必须当场重画：
+  /// 以前只在「刷新」时重读，点了图标像是没反应（用户截图指出的三个标）。
+  @override
+  void initState() {
+    super.initState();
+    widget.state.addListener(_onStateChanged);
+  }
+
+  void _onStateChanged() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    widget.state.removeListener(_onStateChanged);
+    super.dispose();
+  }
+
+  /// 三个标记共用的入口：先落盘，再重画（失败要说话，不许装作点上了）
+  Future<void> _flag(Future<void> Function() action) async {
+    try {
+      await action();
+    } catch (err) {
+      if (mounted) {
+        toast(
+          context,
+          err is StateError ? err.message : err.toString(),
+          error: true,
+        );
+      }
+    }
+    if (mounted) setState(() {});
+  }
+
   Future<void> _pick(ProxyGroup group, String node) async {
     setState(() => _switching = '${group.name}/$node');
     try {
@@ -1368,9 +1402,11 @@ class _NodesDialogState extends State<_NodesDialog> {
                                             ? L.s('取消钉住')
                                             : L.s('钉住这个节点（自动切换不动它）'),
                                         active: prefs.pinnedNode == node,
-                                        onTap: () => widget.state.pinNode(
-                                          widget.inst.id,
-                                          node,
+                                        onTap: () => _flag(
+                                          () => widget.state.pinNode(
+                                            widget.inst.id,
+                                            node,
+                                          ),
                                         ),
                                       ),
                                       _NodeFlagBtn(
@@ -1379,9 +1415,11 @@ class _NodesDialogState extends State<_NodesDialog> {
                                             ? L.s('取消星标')
                                             : L.s('星标（评分加权）'),
                                         active: prefs.isStarred(node),
-                                        onTap: () => widget.state.toggleStar(
-                                          widget.inst.id,
-                                          node,
+                                        onTap: () => _flag(
+                                          () => widget.state.toggleStar(
+                                            widget.inst.id,
+                                            node,
+                                          ),
                                         ),
                                       ),
                                       _NodeFlagBtn(
@@ -1391,9 +1429,11 @@ class _NodesDialogState extends State<_NodesDialog> {
                                             : L.s('拉黑（永不自动选）'),
                                         active: prefs.isBlocked(node),
                                         danger: true,
-                                        onTap: () => widget.state.toggleBlock(
-                                          widget.inst.id,
-                                          node,
+                                        onTap: () => _flag(
+                                          () => widget.state.toggleBlock(
+                                            widget.inst.id,
+                                            node,
+                                          ),
                                         ),
                                       ),
                                     ],

@@ -197,12 +197,16 @@ class MphMenuAction {
     this.icon,
     this.onSelect, {
     this.danger = false,
+    this.enabled = true,
   });
 
   final String label;
   final IconData icon;
   final VoidCallback onSelect;
   final bool danger;
+
+  /// false = 只展示、点不动（灰掉）。第一个端口是兼容口，删除项要走这个。
+  final bool enabled;
 }
 
 /// 在鼠标位置弹出一个统一风格的右键菜单（按回车/空格也能用，键盘可导航）
@@ -232,18 +236,23 @@ Future<void> showActionMenu(
         PopupMenuItem<int>(
           value: i,
           height: 34,
+          enabled: actions[i].enabled,
           child: Row(
             children: [
               Icon(
                 actions[i].icon,
                 size: MphIcon.sm,
-                color: actions[i].danger ? kRed : kTextDim,
+                color: !actions[i].enabled
+                    ? kTextFaint
+                    : (actions[i].danger ? kRed : kTextDim),
               ),
               const SizedBox(width: MphSpace.sm),
               Text(
                 actions[i].label,
                 style: TextStyle(
-                  color: actions[i].danger ? kRed : kText,
+                  color: !actions[i].enabled
+                      ? kTextFaint
+                      : (actions[i].danger ? kRed : kText),
                   fontSize: MphTextSize.body,
                 ),
               ),
@@ -252,7 +261,8 @@ Future<void> showActionMenu(
         ),
     ],
   );
-  if (index == null) return;
+  if (index == null || index < 0 || index >= actions.length) return;
+  if (!actions[index].enabled) return;
   actions[index].onSelect();
 }
 

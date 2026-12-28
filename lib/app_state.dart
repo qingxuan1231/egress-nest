@@ -2593,7 +2593,110 @@ class AppState extends ChangeNotifier {
     return primary;
   }
 
+  /// 拖动排序 = 按新顺序重排端口号（用户 2026-12-29 定版）。
+  ///
+  /// 规则：
+  /// - 第一个端口（兼容口 7897 那张卡）永远置顶、不可移动：传进来的顺序里
+  ///   就算把它挪走，也会被拉回第一位——它删不得也挪不得，否则本机探测工具扫不到；
+  /// - 第一位固定 [kCompatPort]（7897）；7897 被别的程序占着就保持它原来的口；
+  /// - 其余从 [kMultiPortStart]（17890）起依次取口，跳过控制端口与外部占用；
+  /// - 端口改了的实例：正在跑的会被停掉——换号必须重启才真正生效，
+  ///   不许出现「界面写着新端口、内核还在旧端口」这种骗人的状态。
+  /// 返回一句给用户看的结果说明。
+  Future<String> reorderInstances(List<String> orderedIds) async {
+    final byId = {for (final inst in store.instances) inst.id: inst};
+    if (orderedIds.length != store.instances.length ||
+        orderedIds.toSet().length != orderedIds.length ||
+        orderedIds.any((id) => !byId.containsKey(id))) {
+      throw StateError('排序列表和实例表对不上，这次没有改动');
+    }
+    // 第一位锁死：置顶那张卡不许被其它卡挤下去
+    final pinnedId = store.orderedInstances.first.id;
+    orderedIds = [
+      pinnedId,
+      for (final id in orderedIds)
+        if (id != pinnedId) id,
+    ];
+
+    final ctrlPorts = {for (final inst in store.instances) inst.ctrlPort};
+    final dataPorts = {for (final inst in store.instances) inst.port};
+
+    Future<bool> freeExternally(int port) async {
+      ServerSocket? probe;
+      try {
+        probe = await ServerSocket.bind(InternetAddress.loopbackIPv4, port);
+        return true;
+      } on SocketException {
+        return false;
+      } finally {
+        try {
+          await probe?.close();
+        } catch (_) {}
+      }
+    }
+
+    final targets = <String, int>{};
+    final used = <int>{};
+    var cursor = kMultiPortStart;
+    for (var idx = 0; idx < orderedIds.length; idx++) {
+      final inst = byId[orderedIds[idx]]!;
+      if (idx == 0) {
+        // 兼容口：本来就在 7897，或者 7897 现在空着 → 用 7897；否则保持原口
+        final ok = inst.port == kCompatPort || await freeExternally(kCompatPort);
+        targets[inst.id] = ok ? kCompatPort : inst.port;
+        used.add(targets[inst.id]!);
+        continue;
+      }
+      // 从 17890 往上找：跳过控制端口、本次已分配的口；
+      // 数据端口被别的实例占着没关系（那台也会一起重排），外部真占用才跳过
+      for (var i = 0; i < 400; i++) {
+        final port = cursor;
+        cursor += 1;
+        if (port > 65535) break;
+        if (ctrlPorts.contains(port) || used.contains(port)) continue;
+        if (dataPorts.contains(port) || await freeExternally(port)) {
+          targets[inst.id] = port;
+          used.add(port);
+          break;
+        }
+      }
+      targets[inst.id] ??= inst.port;
+      used.add(targets[inst.id]!);
+    }
+
+    final changed = [
+      for (final inst in store.instances)
+        if (targets[inst.id] != inst.port) inst,
+    ];
+    if (changed.isEmpty) return '顺序没变，端口号也没动';
+
+    // 先停：正在跑的内核攥着旧端口，不停就换不了
+    for (final inst in changed) {
+      if (runtimeOf(inst.id).running) await stopInstance(inst.id);
+    }
+    for (final inst in changed) {
+      _egressLog('端口重排：${inst.name} ${inst.port} → ${targets[inst.id]}');
+      inst.port = targets[inst.id]!;
+    }
+    await store.save();
+    notifyListeners();
+    final list = [
+      for (var i = 0; i < orderedIds.length; i++)
+        '${byId[orderedIds[i]]!.name}=${targets[orderedIds[i]]}',
+    ].join('、');
+    return '端口号已按新顺序重排：$list（换过号的实例已停止，要重新启动）';
+  }
+
   Future<void> removeInstance(String id) async {
+    // 第一个端口是兼容口（7897），删了就没有能被本机代理探测工具扫到的口，
+    // 这里做最后一道拦截：界面灰掉只是提示，真删还得过服务层。
+    // 判定用显示顺序（按端口排序）的第一个，instances 本身是插入顺序。
+    final first = store.orderedInstances.isNotEmpty
+        ? store.orderedInstances.first
+        : null;
+    if (first != null && first.id == id) {
+      throw StateError('第一个端口是兼容口 ${first.port}，不能删除');
+    }
     await stopInstance(id);
     store.instances.removeWhere((item) => item.id == id);
     runtimes.remove(id);
