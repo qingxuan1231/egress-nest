@@ -78,6 +78,8 @@ class FlutterWindow : public Win32Window {
 
   // 当前托盘状态（停/单/多/接管/启动中/异常），图标颜色跟着它走
   std::string tray_state_ = "stopped";
+  // 当前运行模式（single / multi）：托盘菜单措辞按它切换
+  std::string tray_mode_ = "multi";
 
   // 应用当前是不是深色（Dart 侧同步过来），决定托盘菜单用暗色还是亮色，
   // 也用于「右键同时收到 RBUTTONUP 和 CONTEXTMENU 时不要弹两次」的防抖。

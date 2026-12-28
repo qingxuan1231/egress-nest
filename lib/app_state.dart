@@ -2164,12 +2164,24 @@ class AppState extends ChangeNotifier {
     if (on) unawaited(enforceEgressMutex(reason: '打开开关'));
   }
 
+  /// 节点列表「隐藏超时节点」开关：落盘，切页/重启不会自己弹回去
+  Future<void> setHideTimeoutNodes(bool on) async {
+    store.hideTimeoutNodes = on;
+    await store.save();
+    notifyListeners();
+  }
+
   final Set<String> _mutexBusy = {};
   final Map<String, int> _mutexSwitchCount = {};
   final Map<String, int> _mutexCooldown = {};
   // 同一个冲突只处理/记一次：以前每 5 秒轮询都会重写红字并刷一行日志，
   // 日志被同一句塞满，用户也看不出「刚发现」和「一直没解决」的区别。
   String _mutexLastConflict = '';
+
+  /// 出口 IP 互斥时的让步位次：越小越先让步。
+  /// 全量（兼容口 7897）排最后 → 位次 -1；其余按端口升序，端口越大越优先保住。
+  int _mutexRank(Instance inst) =>
+      inst.port == kCompatPort ? -1 : inst.port;
 
   /// 出口 IP 互斥：把每个运行端口的真实出口 IP 放一起比，
   /// 撞了就让「没手动锁定」的那口在同地区池里换下一个节点，换完再实测，直到不重复。
@@ -2218,10 +2230,16 @@ class AppState extends ChangeNotifier {
           touched = true;
           continue;
         }
-        final free = group.where((i) => !prefsOf(i.id).isManual).toList();
+        // 让步顺序（用户 2026-12-29 05:4x 定版）：全量（第一个端口 7897）优先级最低，
+        // 自建端口越靠后越优先保住 —— 撞 IP 时先让全量换节点/停，别把后面自建的口踢掉。
+        // 手动锁定的不参与让步。
+        final free = group.where((i) => !prefsOf(i.id).isManual).toList()
+          ..sort((a, b) => _mutexRank(a).compareTo(_mutexRank(b)));
         if (free.isEmpty) continue;
-        final victim = free.last;
-        final occupant = group.firstWhere((i) => i.id != victim.id);
+        final victim = free.first;
+        final occupant = group
+            .where((i) => i.id != victim.id)
+            .reduce((a, b) => _mutexRank(a) >= _mutexRank(b) ? a : b);
         final rt = runtimeOf(victim.id);
         if (victim.usesOriginalRules || victim.id == kSingleId) {
           rt.pool.error =

@@ -86,8 +86,21 @@ class DesktopShell {
     } catch (_) {}
   }
 
-  static Future<void> setTooltip(String text) async {
+  /// 当前模式（single / multi）推给原生：托盘右键菜单的措辞要跟着换，
+  /// 单端口模式下不能再写「启动全部端口」（用户 2026-12-29 指出的）。
+  static String _trayMode = '';
+  static Future<void> setTrayMode(String mode) async {
+    if (mode == _trayMode) return;
+    _trayMode = mode;
     if (!_trayReady) return;
+    try {
+      await _channel.invokeMethod<void>('setTrayMode', mode);
+    } on MissingPluginException {
+      _trayReady = false;
+    } catch (_) {}
+  }
+
+  static Future<void> setTooltip(String text) async {    if (!_trayReady) return;
     try {
       await _channel.invokeMethod<void>('setTooltip', text);
     } on MissingPluginException {

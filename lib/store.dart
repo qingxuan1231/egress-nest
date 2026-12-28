@@ -143,6 +143,10 @@ class AppStore {
   /// 出口 IP 互斥：开=每个运行端口的真实出口 IP 不许重复（撞了自动换同地区节点）
   bool egressMutex = false;
 
+  /// 节点列表「隐藏超时节点」：默认关，超时的节点也列出来（用户 2026-12-29 要求），
+  /// 打开后只留通的和未测的。落盘，切页/重启不会自己变回去。
+  bool hideTimeoutNodes = false;
+
   /// 「站点连通性」自动检测周期（分钟；0 = 不自动）。
   /// 必须落盘：用户 2026-12-28 报「设成别的间隔，重开客户端又变回 1 分钟」，
   /// 以前这个值只挂在内存里，重启就回默认。
@@ -452,6 +456,7 @@ class AppStore {
           : 'multi';
       pacRejectFallback = raw['pacRejectFallback'] == true;
     egressMutex = raw['egressMutex'] == true;
+    hideTimeoutNodes = raw['hideTimeoutNodes'] == true;
       final sitesMin = raw['sitesIntervalMin'];
       if (sitesMin is num && sitesMin >= 0 && sitesMin <= 24 * 60) {
         sitesIntervalMin = sitesMin.toInt();
@@ -598,6 +603,7 @@ class AppStore {
       'activeMode': activeMode,
       'pacRejectFallback': pacRejectFallback,
     'egressMutex': egressMutex,
+      'hideTimeoutNodes': hideTimeoutNodes,
       'sitesIntervalMin': sitesIntervalMin,
       'nodeProbeIntervalMin': nodeProbeIntervalMin,
       'single': {

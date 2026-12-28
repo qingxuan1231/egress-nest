@@ -277,6 +277,13 @@ bool FlutterWindow::OnCreate() {
             SetTrayState(*state);
           }
           result->Success();
+        } else if (method == "setTrayMode") {
+          // 单端口 / 多实例：托盘菜单措辞跟着换，别在单口模式还写「启动全部端口」
+          const auto* mode = std::get_if<std::string>(call.arguments());
+          if (mode != nullptr) {
+            tray_mode_ = *mode;
+          }
+          result->Success();
         } else if (method == "setCloseToTray") {
           const auto* flag = std::get_if<bool>(call.arguments());
           close_to_tray_ = flag != nullptr && *flag;
@@ -554,8 +561,14 @@ void FlutterWindow::ShowTrayMenu() {
   }
   AppendMenuW(menu, MF_STRING, kMenuShow, L"显示主窗口");
   AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
-  AppendMenuW(menu, MF_STRING, kMenuStartAll, L"启动全部端口");
-  AppendMenuW(menu, MF_STRING, kMenuStopAll, L"停止全部端口");
+  // 单端口模式下「全部」只有那一个端口，措辞要老实写在菜单上
+  if (tray_mode_ == "single") {
+    AppendMenuW(menu, MF_STRING, kMenuStartAll, L"启动这个端口");
+    AppendMenuW(menu, MF_STRING, kMenuStopAll, L"停止这个端口");
+  } else {
+    AppendMenuW(menu, MF_STRING, kMenuStartAll, L"启动全部端口");
+    AppendMenuW(menu, MF_STRING, kMenuStopAll, L"停止全部端口");
+  }
   AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
   AppendMenuW(menu, MF_STRING, kMenuExit, L"退出");
 

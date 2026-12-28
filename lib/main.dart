@@ -91,6 +91,7 @@ class _EgressNestAppState extends State<EgressNestApp> {
     // 以前在这里调 WinHost.restoreWindowRect 做 SetWindowPos 复原，实测会把
     // Flutter 交换链弄成整窗白屏，必须挪到窗口创建前做。
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      DesktopShell.setTrayMode(widget.state.singleMode ? 'single' : 'multi');
       DesktopShell.setTrayState(widget.state.trayState);
       _windowWatch = Timer.periodic(const Duration(seconds: 2), (_) {
         UiPrefs.instance.rememberWindow();
@@ -101,6 +102,8 @@ class _EgressNestAppState extends State<EgressNestApp> {
         );
         // 六态换色：颜色只跟真实状态走（接管紫要求注册表真指向本应用）
         DesktopShell.setTrayState(widget.state.trayState);
+        // 切了单口/多实例，托盘菜单的「启动全部 / 启动这个端口」要跟着换
+        DesktopShell.setTrayMode(widget.state.singleMode ? 'single' : 'multi');
       });
     });
   }

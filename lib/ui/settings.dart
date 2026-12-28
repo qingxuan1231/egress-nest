@@ -15,6 +15,15 @@ class _SettingsPageState extends State<_SettingsPage> {
   );
   bool _saving = false;
 
+  /// 提权状态 / 托盘挂载 / 热键状态：以前这三块把 `FutureBuilder(future: ...)`
+  /// 直接写在 build 里，页面每次随速率通知重建就重新起一次 `net session`、
+  /// 重新问一次原生侧，界面上就表现成「检查权限 / 检查中」一直闪、一直获取
+  /// （用户 2026-12-29 报「没有提权为什么一直在获取」）。
+  /// 改成进页面**测一次**存字段，之后只读字段；只有显式 `_probeStatus` 才重问。
+  bool? _elevated;
+  bool? _trayReady;
+  String? _hotkeyInfo;
+
   AppState get state => widget.state;
 
   @override
@@ -23,6 +32,19 @@ class _SettingsPageState extends State<_SettingsPage> {
     _pacCtl.addListener(_onDraftChanged);
     // 自启状态以注册表为准，进页面就对一次（可能被外部工具改过）
     widget.state.refreshAppAutoStart();
+    _probeStatus();
+  }
+
+  Future<void> _probeStatus() async {
+    final elevated = await _isElevated();
+    final trayReady = await DesktopShell.trayReadyNow();
+    final hotkeys = await DesktopShell.hotkeyInfo();
+    if (!mounted) return;
+    setState(() {
+      _elevated = elevated;
+      _trayReady = trayReady;
+      _hotkeyInfo = hotkeys;
+    });
   }
 
   void _onDraftChanged() {
@@ -243,6 +265,45 @@ if ($d.ShowDialog() -eq 'OK') { Write-Output $d.FileName }
     } finally {
       if (mounted) setState(() => _saving = false);
     }
+  }
+
+  /// 托盘/热键说明：按当前模式换措辞（单端口模式下「全部」其实只有那一个端口）
+  Widget _hotkeyText() {
+    final raw = _hotkeyInfo ?? '';
+    final map = <String, String>{};
+    for (final part in raw.split(';')) {
+      final i = part.indexOf('=');
+      if (i > 0) map[part.substring(0, i)] = part.substring(i + 1);
+    }
+    final waiting = _hotkeyInfo == null;
+    String mark(String key) => map[key] == 'ok'
+        ? L.s('可用')
+        : (waiting ? L.s('检查中') : L.s('未注册'));
+    final combo = map['combo'] ?? 'Ctrl+Alt+M';
+    final note = map['note'] ?? '';
+    final single = state.singleMode;
+    // 两套措辞都写全（单口模式说「这个端口」），翻译表里各有一份
+    const tplMulti =
+        '托盘：图标悬停显示上下行速率，右键菜单可「启动全部 / 停止全部 / 显示窗口 / 退出」，单击或双击图标同样能把窗口叫回来。\n全局快捷键：Ctrl+Alt+S 启动全部（{0}）、Ctrl+Alt+X 停止全部（{1}）、{2} 显示窗口（{3}）。\n{4}Mica / Acrylic 材质：需要 Win11 DWM 接口，本轮先保留现成自绘标题栏，后续单独接入，不迁移整套 fluent_ui。';
+    const tplSingle =
+        '托盘：图标悬停显示上下行速率，右键菜单可「启动这个端口 / 停止这个端口 / 显示窗口 / 退出」，单击或双击图标同样能把窗口叫回来。\n全局快捷键：Ctrl+Alt+S 启动这个端口（{0}）、Ctrl+Alt+X 停止这个端口（{1}）、{2} 显示窗口（{3}）。\n{4}Mica / Acrylic 材质：需要 Win11 DWM 接口，本轮先保留现成自绘标题栏，后续单独接入，不迁移整套 fluent_ui。';
+    return Text(
+      L.f(
+        single ? tplSingle : tplMulti,
+        [
+          mark('start'),
+          mark('stop'),
+          combo,
+          mark('show'),
+          note.isEmpty ? '' : '$note。\n',
+        ],
+      ),
+      style: TextStyle(
+        color: kTextFaint,
+        fontSize: MphTextSize.micro,
+        height: 1.7,
+      ),
+    );
   }
 
   @override
@@ -548,61 +609,27 @@ if ($d.ShowDialog() -eq 'OK') { Write-Output $d.FileName }
                 style: TextStyle(color: kText, fontSize: MphTextSize.body),
               ),
             ),
-            // 直接问原生侧挂上没有：不猜、不假装（UIA 也读不到隐藏图标区）
-            FutureBuilder<bool>(
-              future: DesktopShell.trayReadyNow(),
-              builder: (context, snap) {
-                final ok = snap.data ?? false;
-                return _Tag(
-                  text: snap.connectionState == ConnectionState.waiting
-                      ? L.s('检查中')
-                      : (ok ? L.s('已挂载') : L.s('未挂载')),
-                  color: ok ? kGreen : kWarn,
-                  icon: ok
-                      ? Icons.check_circle_outline
-                      : Icons.error_outline_rounded,
-                );
-              },
+            // 直接问原生侧挂上没有：不猜、不假装（UIA 也读不到隐藏图标区）。
+            // 结果只在进页面时问一次，别跟着重建不停问。
+            _Tag(
+              text: _trayReady == null
+                  ? L.s('检查中')
+                  : (_trayReady! ? L.s('已挂载') : L.s('未挂载')),
+              color: _trayReady == null
+                  ? kIdle
+                  : (_trayReady! ? kGreen : kWarn),
+              icon: _trayReady == null
+                  ? Icons.hourglass_top_rounded
+                  : (_trayReady!
+                        ? Icons.check_circle_outline
+                        : Icons.error_outline_rounded),
             ),
           ],
         ),
         MphFold(
           storageKey: 'settings.hotkeys',
           title: L.s('托盘与全局快捷键'),
-          child: FutureBuilder<String>(
-            future: DesktopShell.hotkeyInfo(),
-            builder: (context, snap) {
-              final raw = snap.data ?? '';
-              final map = <String, String>{};
-              for (final part in raw.split(';')) {
-                final i = part.indexOf('=');
-                if (i > 0) map[part.substring(0, i)] = part.substring(i + 1);
-              }
-              final waiting = snap.connectionState == ConnectionState.waiting;
-              String mark(String key) => map[key] == 'ok'
-                  ? L.s('可用')
-                  : (waiting ? L.s('检查中') : L.s('未注册'));
-              final combo = map['combo'] ?? 'Ctrl+Alt+M';
-              final note = map['note'] ?? '';
-              return Text(
-                L.f(
-                  '托盘：图标悬停显示上下行速率，右键菜单可「启动全部 / 停止全部 / 显示窗口 / 退出」，单击或双击图标同样能把窗口叫回来。\n全局快捷键：Ctrl+Alt+S 启动全部（{0}）、Ctrl+Alt+X 停止全部（{1}）、{2} 显示窗口（{3}）。\n{4}Mica / Acrylic 材质：需要 Win11 DWM 接口，本轮先保留现成自绘标题栏，后续单独接入，不迁移整套 fluent_ui。',
-                  [
-                    mark('start'),
-                    mark('stop'),
-                    combo,
-                    mark('show'),
-                    note.isEmpty ? '' : '$note。\n',
-                  ],
-                ),
-                style: TextStyle(
-                  color: kTextFaint,
-                  fontSize: MphTextSize.micro,
-                  height: 1.7,
-                ),
-              );
-            },
-          ),
+          child: _hotkeyText(),
         ),
       ],
     );
@@ -659,22 +686,19 @@ if ($d.ShowDialog() -eq 'OK') { Write-Output $d.FileName }
                     },
                   ),
                   const Spacer(),
-                  FutureBuilder<bool>(
-                    future: _isElevated(),
-                    builder: (context, snap) {
-                      final ok = snap.data ?? false;
-                      final waiting =
-                          snap.connectionState == ConnectionState.waiting;
-                      return _Tag(
-                        text: waiting ? L.s('检查权限') : (ok ? L.s('已提权') : L.s('未提权')),
-                        color: waiting ? kIdle : (ok ? kGreen : kWarn),
-                        icon: waiting
-                            ? Icons.hourglass_top_rounded
-                            : (ok
-                                  ? Icons.verified_user_outlined
-                                  : Icons.gpp_maybe_outlined),
-                      );
-                    },
+                  // 只在进页面时测一次（存 _elevated），别在 build 里再起 net session
+                  _Tag(
+                    text: _elevated == null
+                        ? L.s('检查权限')
+                        : (_elevated! ? L.s('已提权') : L.s('未提权')),
+                    color: _elevated == null
+                        ? kIdle
+                        : (_elevated! ? kGreen : kWarn),
+                    icon: _elevated == null
+                        ? Icons.hourglass_top_rounded
+                        : (_elevated!
+                              ? Icons.verified_user_outlined
+                              : Icons.gpp_maybe_outlined),
                   ),
                 ],
               ),
@@ -689,19 +713,13 @@ if ($d.ShowDialog() -eq 'OK') { Write-Output $d.FileName }
                   height: 1.55,
                 ),
               ),
-              if (state.store.runMode == 'service')
+              if (state.store.runMode == 'service' && _elevated != true)
                 Padding(
                   padding: const EdgeInsets.only(top: 4),
-                  child: FutureBuilder<bool>(
-                    future: _isElevated(),
-                    builder: (context, snap) {
-                      if (snap.data == true) return const SizedBox.shrink();
-                      return _GhostButton(
-                        label: L.s('以管理员身份重启'),
-                        icon: Icons.admin_panel_settings_outlined,
-                        onTap: _restartElevated,
-                      );
-                    },
+                  child: _GhostButton(
+                    label: L.s('以管理员身份重启'),
+                    icon: Icons.admin_panel_settings_outlined,
+                    onTap: _restartElevated,
                   ),
                 ),
             ],

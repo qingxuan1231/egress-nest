@@ -1016,6 +1016,83 @@ class _NodesDialogState extends State<_NodesDialog> {
     }
   }
 
+  /// 自动组里的一个成员：只读展示（自动组不收手动选择，内核会静默吃掉）+ 三标 + 单测
+  Widget _autoMemberRow(String node) {
+    final delay = widget.state.runtimeOf(widget.inst.id).pool.delays[node];
+    final prefs = widget.state.prefsOf(widget.inst.id);
+    void flag(void Function() run) {
+      run();
+      setState(() {});
+    }
+
+    return Padding(
+      padding: const EdgeInsets.only(left: 20, bottom: 2),
+      child: Row(
+        children: [
+          Icon(
+            Icons.subdirectory_arrow_right_rounded,
+            size: 12,
+            color: kTextFaint,
+          ),
+          const SizedBox(width: 4),
+          Expanded(
+            child: Text(
+              node,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(color: kText, fontSize: MphTextSize.body),
+            ),
+          ),
+          _DelayChip(ms: delay),
+          const SizedBox(width: 2),
+          _NodeFlagBtn(
+            icon: Icons.push_pin_rounded,
+            tip: prefs.pinnedNode == node
+                ? L.s('取消钉住')
+                : L.s('钉住这个节点（自动切换不动它）'),
+            active: prefs.pinnedNode == node,
+            onTap: () => flag(
+              () => widget.state.pinNode(widget.inst.id, node),
+            ),
+          ),
+          _NodeFlagBtn(
+            icon: Icons.star_rounded,
+            tip: prefs.isStarred(node) ? L.s('取消星标') : L.s('星标（评分加权）'),
+            active: prefs.isStarred(node),
+            onTap: () => flag(
+              () => widget.state.toggleStar(widget.inst.id, node),
+            ),
+          ),
+          _NodeFlagBtn(
+            icon: Icons.block_rounded,
+            tip: prefs.isBlocked(node) ? L.s('取消拉黑') : L.s('拉黑（永不自动选）'),
+            active: prefs.isBlocked(node),
+            danger: true,
+            onTap: () => flag(
+              () => widget.state.toggleBlock(widget.inst.id, node),
+            ),
+          ),
+          const SizedBox(width: MphSpace.s6),
+          SizedBox(
+            width: 26,
+            height: 26,
+            child: IconButton(
+              tooltip: L.s('测这个节点'),
+              padding: EdgeInsets.zero,
+              iconSize: 14,
+              onPressed: () => _measure(node),
+              icon: Icon(
+                Icons.bolt_rounded,
+                size: 14,
+                color: _measuring.contains(node) ? kTextFaint : kAccent,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final rt = widget.state.runtimeOf(widget.inst.id);
@@ -1123,6 +1200,27 @@ class _NodesDialogState extends State<_NodesDialog> {
                 onChanged: (value) => setState(() => _query = value.trim()),
               ),
             ),
+            // 默认不隐藏：超时节点也摆出来，别让人以为订阅里只剩几个能用的
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      L.s('隐藏超时节点'),
+                      style: TextStyle(color: kTextDim, fontSize: 11),
+                    ),
+                  ),
+                  MphSwitch(
+                    value: widget.state.store.hideTimeoutNodes,
+                    tip: L.s('开=只留通的和未测的；关=超时节点也显示'),
+                    onChanged: (value) => setState(
+                      () => widget.state.setHideTimeoutNodes(value),
+                    ),
+                  ),
+                ],
+              ),
+            ),
             const SizedBox(height: MphSpace.s6),
             Expanded(
               child: FutureBuilder<List<ProxyGroup>>(
@@ -1155,6 +1253,13 @@ class _NodesDialogState extends State<_NodesDialog> {
                     itemCount: groups.length,
                     itemBuilder: (context, index) {
                       final group = groups[index];
+                      // 「隐藏超时节点」只认有结果的超时（-1 一类）；未测和无毫秒的「通」都留着，
+                      // 否则一开这个开关，整个列表会空一片。
+                      bool timedOut(String name) {
+                        final ms = delays[name];
+                        return ms != null && ms < 0 && ms != -2;
+                      }
+                      final hideTimeout = widget.state.store.hideTimeoutNodes;
                       // 自动组（URLTest / Fallback / LoadBalance）不接受手动选节点：
                       // 对它 PUT 时内核会「静默接受」——只改 AUTO.now，真正生效的
                       // PROXY 不动，真机上就是「点了选好了、出口一点没变」。
@@ -1173,13 +1278,29 @@ class _NodesDialogState extends State<_NodesDialog> {
                               .where(
                                 (node) => node == 'AUTO' || !isFakeRow(node),
                               )
+                              .where((node) => !hideTimeout || !timedOut(node))
                               .toList(growable: false);
                       if (autoGroup) {
                         final on = widget.state
                             .prefsOf(widget.inst.id)
                             .manualNode
                             .isEmpty;
-                        return Container(
+                        // 自动组里的节点也列出来（用户 2026-12-29：别只剩一个「自动」，
+                        // 同地区其它节点全看不见）。这里是只读展示 + 三标 + 单测按钮，
+                        // 点行不切节点——自动组不接受手动选择，内核会静默吃掉。
+                        final members = group.all
+                            .where((n) => n != 'AUTO' && !isFakeRow(n))
+                            .where(
+                              (n) =>
+                                  query.isEmpty ||
+                                  n.toLowerCase().contains(query),
+                            )
+                            .where((n) => !hideTimeout || !timedOut(n))
+                            .toList(growable: false);
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Container(
                           margin: const EdgeInsets.only(bottom: 2),
                           padding: const EdgeInsets.symmetric(
                             horizontal: MphSpace.sm,
@@ -1263,6 +1384,9 @@ class _NodesDialogState extends State<_NodesDialog> {
                               ),
                             ],
                           ),
+                            ),
+                            for (final node in members) _autoMemberRow(node),
+                          ],
                         );
                       }
                       if (nodes.isEmpty) return const SizedBox.shrink();
