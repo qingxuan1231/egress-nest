@@ -423,7 +423,10 @@ class _SingleBodyState extends State<_SingleBody> {
               toast(context, running ? L.s('已换订阅并重启内核') : L.s('订阅已切换'));
             }
           },
-          onRemove: (id) => state.removeProfile(id),
+          onRemove: (id) async {
+            await state.removeProfile(id);
+            if (context.mounted) toast(context, L.s('已删除，重启后不会再出现'));
+          },
         ),
         const SizedBox(height: MphSpace.md),
         Row(

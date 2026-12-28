@@ -101,6 +101,13 @@ class AppStore {
 
   /// 单端口模式用过的订阅（最多 20 条，最近的在前），方便一键换
   final List<String> singleSubscriptions = [];
+
+  /// 用户主动删掉的订阅来源（墓碑）。删除只从 [profiles] 移走时，
+  /// 单端口历史 [singleSubscriptions] / 实例订阅 / 单端口当前订阅里还留着同一个
+  /// 地址，启动时 adoptSource() 会把它们「收编」回订阅库，表现为「删掉的订阅
+  /// 重启后又出现」（用户 2026-12-28 实机反馈）。墓碑落盘 settings.deletedSubs，
+  /// adoptSource 见到墓碑直接跳过；用户重新添加同一地址时清掉墓碑。
+  final List<String> deletedSubs = [];
   int singlePort = kDefaultSinglePort;
 
   /// 本次启动把「从没改过默认」的老配置从 7890 迁到了新默认口（界面提示用）
@@ -427,6 +434,18 @@ class AppStore {
           : 'multi';
       pacRejectFallback = raw['pacRejectFallback'] == true;
     egressMutex = raw['egressMutex'] == true;
+      // 必须先于下面的 adoptSource 解析：墓碑决定哪些来源不再收编回订阅库
+      final tombstones = raw['deletedSubs'];
+      if (tombstones is List) {
+        deletedSubs
+          ..clear()
+          ..addAll(
+            tombstones
+                .whereType<String>()
+                .map((item) => item.trim())
+                .where((item) => item.isNotEmpty),
+          );
+      }
       final profs = raw['profiles'];
       if (profs is List) {
         profiles
@@ -438,13 +457,28 @@ class AppStore {
                 .where((item) => item.source.isNotEmpty),
           );
       }
-      // 老数据迁移：把实例里和单口里用过的订阅收编进订阅库
+      // 老数据迁移：只在订阅库还是空的时候，才把实例/单口里用过的订阅收编回来
+      // （升级前的老配置没有订阅库，靠这个兜底）。订阅库已经有内容时，库就是唯一
+      // 事实来源：单端口历史里那些已经不在库里的地址不许再被收编，否则「删掉的
+      // 订阅重启后又出现」（用户 2026-12-28 实机反馈）。
+      final libraryEmpty = profiles.isEmpty;
       for (final inst in instances) {
         adoptSource(inst.subscription);
       }
       adoptSource(singleSubscription);
-      for (final sub in singleSubscriptions) {
-        adoptSource(sub);
+      if (libraryEmpty) {
+        for (final sub in singleSubscriptions) {
+          adoptSource(sub);
+        }
+      }
+      // 历史里指向「库里没有、也没被重新添加」的地址：清掉，别留着一条死快捷项。
+      // 上面已按需收编过，所以老配置里合法的历史项此刻都能查到 profile。
+      singleSubscriptions.removeWhere((sub) => findProfile(sub) == null);
+      // 单端口当前订阅指向一个库里没有的地址：清空（界面明说没选订阅），
+      // 不要拿着已删订阅的地址继续跑。老配置在 libraryEmpty 时已被上面收编，不受影响。
+      if (singleSubscription.isNotEmpty &&
+          findProfile(singleSubscription) == null) {
+        singleSubscription = '';
       }
       if (singleSecret.isEmpty) singleSecret = _makeSecret();
       // 老配置迁移：从没改过默认（仍是 7890）的跟着换到新默认口，
@@ -504,6 +538,7 @@ class AppStore {
       },
       'instances': instances.map((item) => item.toJson()).toList(),
       'profiles': profiles.map((item) => item.toJson()).toList(),
+      'deletedSubs': deletedSubs,
       'routes': routeRules.map((rule) => rule.toJson()).toList(),
     'profileRules': profileRules,
     'profilePicks': profilePicks,
@@ -610,6 +645,8 @@ class AppStore {
   SubProfile? adoptSource(String source) {
     final src = source.trim();
     if (src.isEmpty) return null;
+    // 用户删过的来源不再收编回订阅库，否则「删掉的订阅重启后又出现」
+    if (deletedSubs.contains(src)) return null;
     for (final item in profiles) {
       if (item.source == src) return item;
     }
@@ -627,6 +664,8 @@ class AppStore {
   SubProfile addProfile(String name, String source) {
     final src = source.trim();
     if (src.isEmpty) throw StateError('订阅地址不能为空');
+    // 用户主动重新加回同一地址：撤掉墓碑，别让「加回来的」下次启动又被吞掉
+    deletedSubs.remove(src);
     final existing = findProfile(src);
     if (existing != null) {
       if (name.trim().isNotEmpty) existing.name = name.trim();
@@ -642,8 +681,23 @@ class AppStore {
     return profile;
   }
 
-  void removeProfile(String id) =>
-      profiles.removeWhere((item) => item.id == id);
+  void removeProfile(String id) {
+    final hit = profiles.where((item) => item.id == id).toList();
+    if (hit.isEmpty) return;
+    for (final item in hit) {
+      // 记墓碑：单端口历史 / 单端口当前 / 实例订阅里残留的同一地址，
+      // 下次启动不许再被 adoptSource 收编回来
+      if (!deletedSubs.contains(item.source)) deletedSubs.add(item.source);
+      while (deletedSubs.length > 50) {
+        deletedSubs.removeAt(0);
+      }
+      // 同一份地址从单端口历史里顺手清掉，别留着一条指向已删订阅的快捷项
+      singleSubscriptions.removeWhere((old) => old == item.source);
+      // 单端口当前跑的就是它：清空让界面明说「还没选订阅」，不要继续指向已删订阅
+      if (singleSubscription == item.source) singleSubscription = '';
+    }
+    profiles.removeWhere((item) => item.id == id);
+  }
 
   SubProfile? findProfile(String source) {
     final src = source.trim();

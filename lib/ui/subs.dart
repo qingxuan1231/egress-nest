@@ -24,6 +24,20 @@ class _SubsPageState extends State<_SubsPage> {
     if (profile != null && mounted) setState(() => _error = '');
   }
 
+  /// 删除后的提示：点明哪些端口还绑着这个地址（绑定不会被静默改掉，
+  /// 免得端口在用户不知情时换了出口），也点明重启后不会再回来。
+  String _deletedNote(SubProfile item) {
+    final bound = state.store.instances
+        .where((inst) => inst.subscription == item.source)
+        .map((inst) => inst.name)
+        .toList();
+    if (bound.isEmpty) return L.f('已删除「{0}」，重启后不会再出现', [item.name]);
+    return L.f(
+      '已删除「{0}」，重启后不会再出现；{1} 仍绑着这个地址，要换订阅去端口档案',
+      [item.name, bound.join('、')],
+    );
+  }
+
   Future<void> _run(
     String id,
     Future<void> Function() action,
@@ -111,7 +125,7 @@ class _SubsPageState extends State<_SubsPage> {
                             () => _run(
                               item.id,
                               () => state.removeProfile(item.id),
-                              L.f('已删除「{0}」', [item.name]),
+                              _deletedNote(item),
                             ),
                             danger: true,
                           ),
@@ -140,7 +154,7 @@ class _SubsPageState extends State<_SubsPage> {
                           onRemove: () => _run(
                             item.id,
                             () => state.removeProfile(item.id),
-                            L.f('已删除「{0}」', [item.name]),
+                            _deletedNote(item),
                           ),
                         ),
                       ),
