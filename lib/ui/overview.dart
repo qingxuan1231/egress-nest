@@ -1409,6 +1409,14 @@ class _InstanceCard extends StatelessWidget {
                 selected: inst.pickKind == 'node',
                 onTap: () => Navigator.pop(ctx, 'node:'),
               ),
+              // 「整条订阅」也是可选的一档：档案里选的就是它，卡片上也要能切回它，
+              // 否则改过地区池之后再也回不到整条订阅（只能去编辑对话框）。
+              MphListRow(
+                title: L.s('整条订阅'),
+                subtitle: L.s('所选订阅的全部节点都进 PROXY，内核自动挑'),
+                selected: inst.pickKind == 'sub',
+                onTap: () => Navigator.pop(ctx, 'sub:'),
+              ),
             ],
           ),
         ),
@@ -1426,6 +1434,13 @@ class _InstanceCard extends StatelessWidget {
       await _guard(
         context,
         () => state.setInstancePick(inst.id, 'region', choice.substring(7)),
+      );
+      return;
+    }
+    if (choice.startsWith('sub:')) {
+      await _guard(
+        context,
+        () => state.setInstancePick(inst.id, 'sub', ''),
       );
       return;
     }

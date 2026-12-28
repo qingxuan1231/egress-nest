@@ -28,9 +28,13 @@ Future<void> showInstanceDialog(
     else if (instance == null)
       ...allIds,
   };
+  // 选「整条订阅」就存「整条订阅」，不许再自作主张改回地区池。
+  // 历史坑（真机反馈「选整条订阅会自动切成地区池」）：旧代码只要档案带 poolIds
+  // 就把 sub 强制改成 region，于是每次打开对话框都显示成地区池，
+  // 用户一保存「整条订阅」就被覆盖成地区池。这里只对坏数据兜底，正常存的 kind 原样尊重。
   var pickKind = instance?.pickKind ?? (allIds.isEmpty ? 'sub' : 'region');
-  if (pickKind == 'sub' && instance?.poolIds.isNotEmpty == true) {
-    pickKind = 'region';
+  if (pickKind != 'region' && pickKind != 'node' && pickKind != 'sub') {
+    pickKind = allIds.isEmpty ? 'sub' : 'region';
   }
   var pickValue = instance?.pickValue ?? '';
   var udp = instance?.udp ?? true;
