@@ -5,7 +5,7 @@ Unicode true
 !include "LogicLib.nsh"
 
 !define APP_NAME "EgressNest"
-!define APP_VERSION "0.5.1"
+!define APP_VERSION "0.5.8"
 !define APP_EXE "egress_nest.exe"
 !define REG_INST "Software\EgressNest"
 !define REG_UNINST "Software\Microsoft\Windows\CurrentVersion\Uninstall\EgressNest"
@@ -36,46 +36,83 @@ BrandingText "${APP_NAME} ${APP_VERSION}"
 ;    装完删掉旧目录与旧快捷方式、旧注册表、旧自启值 —— 只留一套，不装出两份；
 ;  - 用户数据（%APPDATA%）不受影响：新版首启会把旧目录数据复制到新名目录，旧目录保留。
 Function .onInit
+  ; 安装位置分两类，绝不能混：
+  ;  a) 已经装了同名新版（注册表有 InstallDir 且 exe 还在）→ 原目录原地升级，不搬家、不删目录；
+  ;  b) 只有改名前的旧版（Mihomo Port Hub）→ 迁到新默认目录，装完清掉旧目录与旧快捷方式；
+  ;  c) 都没有 → 装默认目录（$LOCALAPPDATA\Programs\EgressNest）。
+  ; 用户 2026-12-29：以前把「已装的新版在自定义目录」当成改名前旧版，提示错误还强制搬到用户目录，
+  ; 等于把用户选的安装路径写死了 —— 这里改成按实际情况走。
   StrCpy $0 ""
-  ; 1) 安装位置：新注册表（已装过新版）→ 旧注册表 → 旧卸载项 → 常见目录
+  StrCpy $1 ""
   ReadRegStr $0 HKCU "${REG_INST}" "InstallDir"
-  ${If} $0 == ""
-    ReadRegStr $0 HKCU "${OLD_REG_INST}" "InstallDir"
-  ${EndIf}
-  ${If} $0 == ""
-    ReadRegStr $0 HKCU "${OLD_REG_UNINST}" "InstallLocation"
-  ${EndIf}
-  ${If} $0 == ""
-    ${If} ${FileExists} "$LOCALAPPDATA\Programs\${OLD_APP_NAME}\${OLD_APP_EXE}"
-      StrCpy $0 "$LOCALAPPDATA\Programs\${OLD_APP_NAME}"
+  ${If} $0 != ""
+    ${IfNot} ${FileExists} "$0\${APP_EXE}"
+      StrCpy $0 ""
     ${EndIf}
   ${EndIf}
+
+  ; 只有找不到同名安装记录，才按「改名前的旧版本」去找
   ${If} $0 == ""
-    ${If} ${FileExists} "$PROGRAMFILES32\${OLD_APP_NAME}\${OLD_APP_EXE}"
-      StrCpy $0 "$PROGRAMFILES32\${OLD_APP_NAME}"
-    ${ElseIf} ${FileExists} "$PROGRAMFILES64\${OLD_APP_NAME}\${OLD_APP_EXE}"
-      StrCpy $0 "$PROGRAMFILES64\${OLD_APP_NAME}"
+    ReadRegStr $1 HKCU "${OLD_REG_INST}" "InstallDir"
+    ${If} $1 == ""
+      ReadRegStr $1 HKCU "${OLD_REG_UNINST}" "InstallLocation"
+    ${EndIf}
+    ${If} $1 == ""
+      ${If} ${FileExists} "$LOCALAPPDATA\Programs\${OLD_APP_NAME}\${OLD_APP_EXE}"
+        StrCpy $1 "$LOCALAPPDATA\Programs\${OLD_APP_NAME}"
+      ${EndIf}
+    ${EndIf}
+    ${If} $1 == ""
+      ${If} ${FileExists} "$PROGRAMFILES32\${OLD_APP_NAME}\${OLD_APP_EXE}"
+        StrCpy $1 "$PROGRAMFILES32\${OLD_APP_NAME}"
+      ${ElseIf} ${FileExists} "$PROGRAMFILES64\${OLD_APP_NAME}\${OLD_APP_EXE}"
+        StrCpy $1 "$PROGRAMFILES64\${OLD_APP_NAME}"
+      ${EndIf}
+    ${EndIf}
+    ${If} $1 != ""
+      ${IfNot} ${FileExists} "$1\${OLD_APP_EXE}"
+        StrCpy $1 ""
+      ${EndIf}
     ${EndIf}
   ${EndIf}
-  StrCpy $OLDINSTDIR "$0"
+
+  StrCpy $OLDINSTDIR ""
   StrCpy $CLEANOLD "0"
 
-  ; 2) 统一装到新目录（改名后目录也换了）
-  StrCpy $INSTDIR "$LOCALAPPDATA\Programs\EgressNest"
   ${If} $0 != ""
-    ${If} $0 != "$INSTDIR"
-      StrCpy $CLEANOLD "1"
+    StrCpy $INSTDIR $0
+    ClearErrors
+    FileOpen $2 "$INSTDIR\.install_write_test" w
+    ${If} ${Errors}
+      StrCpy $INSTDIR "$LOCALAPPDATA\Programs\EgressNest"
       ${IfNot} ${Silent}
-        MessageBox MB_OK|MB_ICONINFORMATION "检测到改名前的旧版本：$\r$\n$0$\r$\n$\r$\n这次安装到：$\r$\n$INSTDIR$\r$\n$\r$\n安装完成后会删除旧目录和旧快捷方式（不会留下两套）。订阅、设置、端口档案在 %APPDATA% 里，升级后自动沿用。"
+        MessageBox MB_OK|MB_ICONINFORMATION "已装的 ${APP_NAME} 在：$\r$\n$0$\r$\n$\r$\n但这个目录现在写不进去（多半需要管理员权限）。$\r$\n这次改装到：$\r$\n$INSTDIR$\r$\n$\r$\n装完请手动删掉上面那个旧目录，别留两套。"
+      ${EndIf}
+    ${Else}
+      FileClose $2
+      Delete "$INSTDIR\.install_write_test"
+      ${IfNot} ${Silent}
+        MessageBox MB_OK|MB_ICONINFORMATION "检测到已安装的 ${APP_NAME}：$\r$\n$0$\r$\n$\r$\n这次在原目录升级，不会另装一套，也不会搬走你的安装路径。"
       ${EndIf}
     ${EndIf}
   ${Else}
-    ${IfNot} ${Silent}
-      MessageBox MB_OK|MB_ICONINFORMATION "没有检测到以前的安装记录（注册表与常见目录都没有）。$\r$\n$\r$\n这次安装到：$\r$\n$INSTDIR$\r$\n"
+    StrCpy $INSTDIR "$LOCALAPPDATA\Programs\EgressNest"
+    ${If} $1 != ""
+      StrCpy $OLDINSTDIR $1
+      ${If} $1 != "$INSTDIR"
+        StrCpy $CLEANOLD "1"
+        ${IfNot} ${Silent}
+          MessageBox MB_OK|MB_ICONINFORMATION "检测到改名前的旧版本（${OLD_APP_NAME}）：$\r$\n$1$\r$\n$\r$\n这次安装到：$\r$\n$INSTDIR$\r$\n$\r$\n装完会删掉旧目录和旧快捷方式（不会留两套）。订阅、设置、端口档案在 %APPDATA% 里，升级后自动沿用。"
+        ${EndIf}
+      ${EndIf}
+    ${Else}
+      ${IfNot} ${Silent}
+        MessageBox MB_OK|MB_ICONINFORMATION "没有检测到以前的安装记录。$\r$\n$\r$\n这次安装到：$\r$\n$INSTDIR$\r$\n"
+      ${EndIf}
     ${EndIf}
   ${EndIf}
 
-  ; 3) 旧进程还在跑：新旧两个 exe 名都认，明说 + 一键正常退出
+  ; 旧进程还在跑：新旧两个 exe 名都认，明说 + 一键正常退出
   StrCpy $2 0
   ${Do}
     StrCpy $4 ""
@@ -93,7 +130,7 @@ Function .onInit
     ${EndIf}
     ${If} $2 >= 3
       ${IfNot} ${Silent}
-        MessageBox MB_OK|MB_ICONSTOP "${APP_NAME}（或改名前的旧版本）还在运行，正常退出没能完成。$\r$\n请右键托盘图标 →「退出」，或在任务管理器里结束它，然后重新运行安装包。"
+        MessageBox MB_OK|MB_ICONSTOP "${APP_NAME}还在运行，正常退出没能完成。$\r$\n请右键托盘图标 →「退出」，或在任务管理器里结束它，然后重新运行安装包。"
       ${EndIf}
       Abort
     ${EndIf}
@@ -105,9 +142,12 @@ Function .onInit
         Abort
       ${EndIf}
     ${EndIf}
-    ${If} ${FileExists} "$OLDINSTDIR\${OLD_APP_EXE}"
-      nsExec::Exec '"$OLDINSTDIR\${OLD_APP_EXE}" --quit'
-    ${ElseIf} ${FileExists} "$INSTDIR\${APP_EXE}"
+    ${If} $OLDINSTDIR != ""
+      ${If} ${FileExists} "$OLDINSTDIR\${OLD_APP_EXE}"
+        nsExec::Exec '"$OLDINSTDIR\${OLD_APP_EXE}" --quit'
+      ${EndIf}
+    ${EndIf}
+    ${If} ${FileExists} "$INSTDIR\${APP_EXE}"
       nsExec::Exec '"$INSTDIR\${APP_EXE}" --quit'
     ${EndIf}
     Pop $3
