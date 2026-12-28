@@ -135,6 +135,16 @@ class AppStore {
   /// 出口 IP 互斥：开=每个运行端口的真实出口 IP 不许重复（撞了自动换同地区节点）
   bool egressMutex = false;
 
+  /// 「站点连通性」自动检测周期（分钟；0 = 不自动）。
+  /// 必须落盘：用户 2026-12-28 报「设成别的间隔，重开客户端又变回 1 分钟」，
+  /// 以前这个值只挂在内存里，重启就回默认。
+  int sitesIntervalMin = 1;
+
+  /// 节点测延迟的定时任务（分钟；0 = 关，默认关）。
+  /// 用户 2026-12-28：不再默认周期测延迟，只按这个用户设定的定时任务跑；
+  /// 另外启动、刷新订阅时各测一次，手动切节点时按需测那一个。
+  int nodeProbeIntervalMin = 0;
+
   /// 用户自定义规则（前置覆盖层），按订阅 id 分开存：
   /// 切到别家订阅时不会被带走，切回来（同一家）原样恢复。
   final Map<String, List<String>> profileRules = {};
@@ -434,6 +444,14 @@ class AppStore {
           : 'multi';
       pacRejectFallback = raw['pacRejectFallback'] == true;
     egressMutex = raw['egressMutex'] == true;
+      final sitesMin = raw['sitesIntervalMin'];
+      if (sitesMin is num && sitesMin >= 0 && sitesMin <= 24 * 60) {
+        sitesIntervalMin = sitesMin.toInt();
+      }
+      final nodeMin = raw['nodeProbeIntervalMin'];
+      if (nodeMin is num && nodeMin >= 0 && nodeMin <= 24 * 60) {
+        nodeProbeIntervalMin = nodeMin.toInt();
+      }
       // 必须先于下面的 adoptSource 解析：墓碑决定哪些来源不再收编回订阅库
       final tombstones = raw['deletedSubs'];
       if (tombstones is List) {
@@ -572,6 +590,8 @@ class AppStore {
       'activeMode': activeMode,
       'pacRejectFallback': pacRejectFallback,
     'egressMutex': egressMutex,
+      'sitesIntervalMin': sitesIntervalMin,
+      'nodeProbeIntervalMin': nodeProbeIntervalMin,
       'single': {
         'subscription': singleSubscription,
         'subs': singleSubscriptions,

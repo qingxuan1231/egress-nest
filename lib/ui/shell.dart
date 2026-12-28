@@ -320,6 +320,13 @@ class _HomePageState extends State<HomePage> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
+                        // 本应用 CPU / 内存占用（用户 2026-12-28：侧边栏加上）
+                        _RailSelfStats(
+                          expanded: _expanded,
+                          cpu: state.selfCpuPercent,
+                          memory: state.selfMemoryBytes,
+                        ),
+                        const SizedBox(height: MphSpace.xs),
                         Tooltip(
                           message: state.kernelOk
                               ? L.f('{0}（内核已就绪）', [state.kernelVersion])
@@ -553,6 +560,92 @@ class _RailBrand extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// 侧栏的本应用 CPU / 内存占用（用户 2026-12-28：侧边栏加上 CPU 占用与内存占用）。
+/// 数字全是实测（GetProcessTimes / GetProcessMemoryInfo），拿不到写「—」，不猜。
+class _RailSelfStats extends StatelessWidget {
+  const _RailSelfStats({
+    required this.expanded,
+    required this.cpu,
+    required this.memory,
+  });
+
+  final bool expanded;
+  final double? cpu;
+  final int? memory;
+
+  String get _cpuText => cpu == null ? '—' : '${cpu!.toStringAsFixed(1)}%';
+
+  String get _memText {
+    final bytes = memory;
+    if (bytes == null) return '—';
+    final mb = bytes / (1024 * 1024);
+    // 收起时侧栏只有 68 宽：不带空格，保证「153MB」这种一行放得下
+    return mb >= 1024
+        ? '${(mb / 1024).toStringAsFixed(1)}GB'
+        : '${mb.round()}MB';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    const style = TextStyle(fontSize: 10, height: 1.5);
+    final faint = style.copyWith(color: kTextFaint);
+    // 展开：两行「CPU 0.0% / 内存 153MB」；收起只有 68 宽，改成
+    // 「CPU」标签一行 + 数值一行，避免「内存 153 MB」被折成两行看不懂
+    final content = expanded
+        ? Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                L.f('CPU {0}', [_cpuText]),
+                style: style.copyWith(
+                  color: kTextDim,
+                  fontFeatures: MphNum.tabular,
+                ),
+              ),
+              Text(
+                L.f('内存 {0}', [_memText]),
+                style: style.copyWith(
+                  color: kTextDim,
+                  fontFeatures: MphNum.tabular,
+                ),
+              ),
+            ],
+          )
+        : Column(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Text('CPU', style: faint),
+              Text(
+                _cpuText,
+                style: style.copyWith(
+                  color: kTextDim,
+                  fontFeatures: MphNum.tabular,
+                ),
+              ),
+              Text(L.s('内存'), style: faint),
+              Text(
+                _memText,
+                style: style.copyWith(
+                  color: kTextDim,
+                  fontFeatures: MphNum.tabular,
+                ),
+              ),
+            ],
+          );
+    return Tooltip(
+      message: L.f('本应用占用：CPU {0} · 内存 {1}（工作集）', [_cpuText, _memText]),
+      waitDuration: const Duration(milliseconds: 700),
+      child: Padding(
+        padding: EdgeInsets.symmetric(
+          horizontal: expanded ? MphSpace.sm : 0,
+          vertical: 2,
+        ),
+        child: content,
       ),
     );
   }

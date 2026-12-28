@@ -723,6 +723,43 @@ if ($d.ShowDialog() -eq 'OK') { Write-Output $d.FileName }
             ),
           ],
         ),
+        const SizedBox(height: MphSpace.s6),
+        MphRow(
+          children: [
+            Expanded(
+              child: Text(
+                L.s('节点测延迟定时任务（分钟，0=关；另外启动、刷新订阅各测一次，手动切节点按需测）'),
+                style: TextStyle(color: kText, fontSize: MphTextSize.body),
+              ),
+            ),
+            SizedBox(
+              width: 96,
+              child: TextFormField(
+                initialValue: '${state.store.nodeProbeIntervalMin}',
+                textAlign: TextAlign.right,
+                keyboardType: TextInputType.number,
+                style: TextStyle(
+                  color: kText,
+                  fontSize: MphTextSize.body,
+                  fontFeatures: MphNum.tabular,
+                ),
+                decoration: const InputDecoration(isDense: true),
+                onFieldSubmitted: (value) async {
+                  final minutes = int.tryParse(value.trim()) ?? 0;
+                  await state.setNodeProbeIntervalMin(minutes);
+                  if (context.mounted) {
+                    toast(
+                      context,
+                      minutes == 0
+                          ? L.s('已关闭周期测延迟（启动/刷新订阅仍各测一次）')
+                          : L.f('每 {0} 分钟自动测一次节点延迟', [minutes]),
+                    );
+                  }
+                },
+              ),
+            ),
+          ],
+        ),
         _SwitchRow(
           label: L.s('静默启动'),
           hint: L.s('开机自启时不弹主窗口，直接住在托盘里（托盘图标双击可打开）。'),

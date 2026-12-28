@@ -17,6 +17,7 @@ import 'net_knock.dart';
 import 'pac.dart';
 import 'platform/app_autostart.dart';
 import 'platform/desktop_shell.dart';
+import 'platform/self_stats.dart';
 import 'platform/system_proxy.dart';
 import 'pool.dart';
 import 'rulesets.dart';
@@ -251,6 +252,12 @@ class AppState extends ChangeNotifier {
   /// 接管系统网络代理：先备份原值（只备份一次），再写系统设置。
   /// 用户没点这个开关，任何启动/切模式/起实例都不会写注册表。
   Future<String> takeoverSystem({int? port}) async {
+    // 用户 2026-12-28 报：客户端开在后台、一个端口都没启用，网络却被接管了；
+    // 然后点开关提示「已开启」但开关不动，也关不掉。
+    // 没有在跑的端口就绝不写系统代理：PAC/手动代理都会指向死端口，等于把网掐了。
+    if (alivePorts.isEmpty) {
+      return '现在没有端口在跑：接管会把系统代理指向死端口（等于断网），先启动至少一个端口再接管';
+    }
     final mode = port == null ? 'pac' : 'port';
     if (store.sysBackup.isEmpty) {
       final raw = await readRawProxy();
@@ -667,35 +674,37 @@ class AppState extends ChangeNotifier {
     unawaited(refreshSystemProxy());
     // 上次打开过「接管」的话，启动后补写一次：不然勾着却显示「未开启」，
     // 等于开关是假的。写不进去（被 Clash Verge 之类抢回）由界面红字说明。
-    if (store.systemTakeover) {
-      unawaited(
-        Future<void>(() async {
-          await Future<void>.delayed(const Duration(milliseconds: 1200));
-          if (!systemPointsToUs) {
-            await takeoverSystem(
-              port: store.takeoverMode == 'port'
-                  ? (store.instances.isEmpty
-                        ? store.singlePort
-                        : store.instances.first.port)
-                  : null,
-            );
-          }
-        }),
-      );
-    }
-    // 开机自启的端口档案：等首帧之后再拉，失败不阻塞界面
+    // 用户 2026-12-28 报：只开在后台、一个端口都没启用，网络却被接管。
+    // 所以顺序必须是「先把自启端口拉起来，再看有没有端口」，不能先写注册表。
     final autos = store.instances.where((i) => i.autoStart).toList();
-    if (autos.isNotEmpty) {
-      unawaited(
-        Future<void>(() async {
-          for (final inst in autos) {
-            try {
-              await startInstance(inst.id);
-            } catch (_) {}
-          }
-        }),
-      );
-    }
+    unawaited(
+      Future<void>(() async {
+        for (final inst in autos) {
+          try {
+            await startInstance(inst.id);
+          } catch (_) {}
+        }
+        // 自启端口是异步拉起的：最多等 20 秒看有没有端口真的在跑
+        for (var i = 0; i < 20; i++) {
+          if (alivePorts.isNotEmpty) break;
+          await Future<void>.delayed(const Duration(seconds: 1));
+        }
+        if (!store.systemTakeover) return;
+        if (alivePorts.isEmpty) {
+          final msg = await releaseSystem();
+          takeoverNote = 'stopped';
+          takeoverNoteDetail = '';
+          _egressLog('启动时没有端口在跑：已自动关闭接管并恢复系统代理（$msg）');
+          notifyListeners();
+          return;
+        }
+        if (!systemPointsToUs) {
+          await takeoverSystem(
+            port: store.takeoverMode == 'port' ? alivePorts.first : null,
+          );
+        }
+      }),
+    );
   }
 
   // 老实例（整条订阅直连 provider）不自动改写：它们各自的节点选择存在各自实例目录的
@@ -735,6 +744,8 @@ class AppState extends ChangeNotifier {
     tickSites();
     // 单端口 AUTO 持久模式：周期复核 + 当前节点失效立即复核（用户 2026-12-28）
     _autoReviewTick();
+    // 侧边栏 CPU / 内存：每 2 秒采一次（采样本身是两次 FFI 调用，别每秒都做）
+    if (_ticks % 2 == 0) _sampleSelfStats();
     // 接管必须跟着端口实时同步：从「有端口在跑」变成「全停」的瞬间就把接管关掉
     // 并恢复接管前的系统值，否则会出现「0/5 全停、开关还勾着、写着已生效」的假状态。
     final aliveNow = alivePorts.length;
@@ -1627,7 +1638,7 @@ class AppState extends ChangeNotifier {
     String? confirmed;
     for (final cand in ordered) {
       try {
-        await selectNode(id, 'PROXY', cand.name);
+        await selectNode(id, 'PROXY', cand.name, lockManual: false);
       } catch (err) {
         _egressLog('切到 ${cand.name} 失败：$err');
         continue;
@@ -3024,9 +3035,15 @@ if (\$p.CommandLine -like '*instances*$instId*') {
       } catch (_) {}
     }
     final want = store.singleNode;
+    // AUTO 持久模式下不写手动锁：启动恢复不许把「自动」改成「手动」
     if (want.isNotEmpty) {
       try {
-        await selectNode(kSingleId, group, want);
+        await selectNode(
+          kSingleId,
+          group,
+          want,
+          lockManual: !store.singleAuto,
+        );
       } catch (_) {
         // 上次的节点可能已经从订阅里消失了，忽略
       }
@@ -3113,7 +3130,12 @@ if (\$p.CommandLine -like '*instances*$instId*') {
       if (!rt.running) return;
       tried++;
       try {
-        await selectNode(kSingleId, group, name);
+        await selectNode(
+          kSingleId,
+          group,
+          name,
+          lockManual: !store.singleAuto,
+        );
       } catch (_) {
         continue;
       }
@@ -3329,14 +3351,17 @@ if (\$p.CommandLine -like '*instances*$instId*') {
     notifyListeners();
   }
 
-  /// 单端口 AUTO 周期复核的节流：AUTO 模式下每隔这么久重跑一次「敲门排序 + 204 确认」。
+  /// 单端口 AUTO 周期复核的间隔改为「用户设定的节点测延迟定时任务」
+  /// （store.nodeProbeIntervalMin，分钟；0 = 不周期测）。
+  /// 用户 2026-12-28：自动测延迟不许默认一直跑，只按用户设的定时任务跑；
+  /// 启动、刷新订阅时各测一次，手动切节点时按需测那一个。
   /// 敲门/测延迟沿用 knockAllNodes 的限频口径（并发 6、单节点 3 秒超时）。
-  static const int _kAutoReviewMs = 60 * 1000;
-  int _autoReviewAt = 0;
+  int _autoReviewAt = DateTime.now().millisecondsSinceEpoch;
   bool _autoSwitchBusy = false;
 
   /// 心跳里判到期：AUTO 模式 + 单端口在跑 + 没在切换中。
-  /// 当前节点失效（为空 / 还是 AUTO 占位 / 池子报错）就立刻复核，不等周期。
+  /// 当前节点失效（为空 / 还是 AUTO 占位 / 池子报错）就立刻复核，不等定时任务——
+  /// 那是「失效兜底」，不是周期测延迟。
   void _autoReviewTick() {
     if (!store.singleAuto) return;
     final rt = runtimeOf(kSingleId);
@@ -3350,8 +3375,10 @@ if (\$p.CommandLine -like '*instances*$instId*') {
       unawaited(autoSwitchSingle(reason: '当前节点失效（${node.isEmpty ? '空' : node}）'));
       return;
     }
-    if (now - _autoReviewAt >= _kAutoReviewMs) {
-      unawaited(autoSwitchSingle(reason: 'AUTO 周期复核（每 ${_kAutoReviewMs ~/ 1000} 秒）'));
+    final min = store.nodeProbeIntervalMin;
+    if (min <= 0) return; // 定时任务关着：不周期测延迟
+    if (now - _autoReviewAt >= min * 60000) {
+      unawaited(autoSwitchSingle(reason: '节点测延迟定时任务（每 $min 分钟，用户设定）'));
     }
   }
 
@@ -3769,10 +3796,24 @@ if (\$p.CommandLine -like '*instances*$instId*') {
   bool siteResultsStopped = false;
 
   /// 「站点连通性」自动检测周期（分钟；0 = 不自动）。
-  /// 挂在 AppState 上而不是卡片 State 上：卡片跟着页面销毁重建，
-  /// 周期与到期时间必须跨页面保留（用户 2026-12-28：从别的页切回总览，
-  /// 计被重置并立刻重测一遍）。
-  int sitesIntervalMin = 1;
+  /// 值存在 store 里（落盘），挂在 AppState 上只是为了跨页面保留到期时间
+  /// （用户 2026-12-28：从别的页切回总览，计时被重置并立刻重测一遍；
+  /// 同一天又补一条：设成别的间隔，重开客户端又变回 1 分钟）。
+  int get sitesIntervalMin => store.sitesIntervalMin;
+
+  /// 本应用进程的 CPU 占用（%）与内存（字节，工作集，任务管理器「内存」同口径）。
+  /// null = 还没采到（非 Windows 或 FFI 失败），界面显示「—」，不猜。
+  double? selfCpuPercent;
+  int? selfMemoryBytes;
+
+  void _sampleSelfStats() {
+    final s = SelfStats.sample();
+    final changed = s.cpu != null || s.memory != null;
+    if (!changed) return;
+    if (s.cpu != null) selfCpuPercent = s.cpu;
+    if (s.memory != null) selfMemoryBytes = s.memory;
+    notifyListeners();
+  }
 
   /// 下次到期时间（毫秒时间戳；0 = 未排程）
   int sitesNextAt = 0;
@@ -3871,10 +3912,20 @@ if (\$p.CommandLine -like '*instances*$instId*') {
     }
   }
 
-  /// 改自动周期：不立即重测，只把下一跳按「上次结果 + 新周期」重算
+  /// 改自动周期：不立即重测，只把下一跳按「上次结果 + 新周期」重算；并落盘，
+  /// 重开客户端仍是用户设的间隔（用户 2026-12-28：以前重开变回 1 分钟）
+  /// 改「节点测延迟」的定时任务（分钟；0 = 关）
+  Future<void> setNodeProbeIntervalMin(int minutes) async {
+    store.nodeProbeIntervalMin = minutes <= 0 ? 0 : minutes.clamp(1, 24 * 60);
+    _autoReviewAt = DateTime.now().millisecondsSinceEpoch;
+    await store.save();
+    notifyListeners();
+  }
+
   void setSitesInterval(int minutes) {
-    sitesIntervalMin = minutes <= 0 ? 0 : minutes;
+    store.sitesIntervalMin = minutes <= 0 ? 0 : minutes;
     sitesNextAt = 0;
+    unawaited(store.save());
     notifyListeners();
   }
 
@@ -4030,8 +4081,27 @@ if (\$p.CommandLine -like '*instances*$instId*') {
     // 订阅更新后节点池重组：正在跑的池模式端口戴上新节点集（地区选择不丢）
     await refreshPool();
     await reapplyPoolToRunning();
+    // 用户 2026-12-28 本轮第 3 条：刷新订阅后就测一次（不依赖周期定时任务）
+    if (singleRunning) {
+      unawaited(_probeAfterSubRefresh());
+    }
     notifyListeners();
     return profile;
+  }
+
+  /// 刷新订阅后的一次性测延迟：单端口 AUTO 就直接重跑一次选优（敲一轮 + 204），
+  /// 手动模式则只把整份节点敲一轮，让列表里的延迟立刻是新的。
+  Future<void> _probeAfterSubRefresh() async {
+    try {
+      if (store.singleAuto) {
+        await autoSwitchSingle(reason: '刷新订阅后测一次');
+      } else {
+        final nodes = await _singleGroupNodes();
+        if (nodes.isEmpty) return;
+        await knockAllNodes(kSingleId, nodes: nodes);
+        _egressLog('刷新订阅后测一次：整订阅 ${nodes.length} 个节点敲门完成（一次性，非周期）');
+      }
+    } catch (_) {}
   }
 
   /// 每个端口档案上次生效的候选节点集合（用来判断要不要按新订阅重启）
@@ -4167,6 +4237,18 @@ if (\$p.CommandLine -like '*instances*$instId*') {
     }
     // 用户 2026-12-28 04:04 第 3 条：切完节点出口 IP 必须自己回来，不许横杠长期挂着
     unawaited(_ensureSingleExitIp());
+    // 用户 2026-12-28 本轮第 3 条：手动切节点时按需测这一个节点的延迟
+    // （不再有默认的周期全量测延迟）
+    unawaited(_probeSingleNodeOnce(node));
+  }
+
+  /// 手动切完节点立刻测这一个（只测一个，限频口径同 knockAllNodes）
+  Future<void> _probeSingleNodeOnce(String node) async {
+    if (!singleRunning || node.isEmpty) return;
+    try {
+      await knockAllNodes(kSingleId, nodes: [node]);
+      _egressLog('手动切到「$node」：按需测延迟 ${runtimeOf(kSingleId).pool.delays[node]}ms');
+    } catch (_) {}
   }
 
   /// 停止态的预选：一样要退出 AUTO（手动点具体节点＝退出 AUTO），
@@ -4249,7 +4331,16 @@ if (\$p.CommandLine -like '*instances*$instId*') {
   /// 4) 出口检测没跟节点变更挂钩，卡片上还挂着旧出口。
   /// 现在：自动组一律改投 PROXY、写完把「组 now」和「生效的 PROXY now」都读回校对、
   /// 记 manualNode 锁住自动逻辑、旧出口立刻作废重测。
-  Future<void> selectNode(String id, String group, String node) async {
+  /// [lockManual] = true 时才写 manualNode（手动锁）。
+  /// 自动选优/池子轮换自己切节点时必须传 false：用户 2026-12-28 报
+  /// 「端口选了自动，系统联不通自己切到手动、把自动关掉，自动就失效了」——
+  /// 根因就是池子自动换节点也走了这条「手动选节点」的写入路径。
+  Future<void> selectNode(
+    String id,
+    String group,
+    String node, {
+    bool lockManual = true,
+  }) async {
     final inst = _lookup(id);
     if (inst == null) throw StateError('实例不存在');
     if (node.isEmpty) throw StateError('节点名为空');
@@ -4309,10 +4400,13 @@ if (\$p.CommandLine -like '*instances*$instId*') {
         '切到「$node」没生效，内核实际生效的是「${effective.isEmpty ? actual : effective}」（节点不在该组里，或自动组把它挑了回来）',
       );
     }
-    // 4) 锁手动：自动选优/切回一律不许再动 PROXY
-    final prefs = store.prefsFor(id);
-    prefs.manualNode = node;
-    await store.save();
+    // 4) 锁手动：只有用户自己点节点才锁；自动选优/池子换节点不许写手动锁
+    //    （否则「自动」被改写成「手动」，AUTO 直接失效）
+    if (lockManual) {
+      final prefs = store.prefsFor(id);
+      prefs.manualNode = node;
+      await store.save();
+    }
     await _pollProxies(inst);
     rt.metrics
       ..node = node
@@ -4322,7 +4416,9 @@ if (\$p.CommandLine -like '*instances*$instId*') {
       ..node = node
       ..region = regionOf(node)
       ..error = ''
-      ..why = '手动选择「$node」：AUTO 不会擅自切回，点「自动」才恢复自动选优';
+      ..why = lockManual
+          ? '手动选择「$node」：AUTO 不会擅自切回，点「自动」才恢复自动选优'
+          : '自动切到「$node」（自动模式未退出）';
     rt.metrics
       ..exitIp = ''
       ..exitCountry = ''
@@ -4484,6 +4580,7 @@ if (\$p.CommandLine -like '*instances*$instId*') {
         id,
         'PROXY',
         rt.metrics.node.isEmpty ? 'AUTO' : rt.metrics.node,
+        lockManual: false,
       );
       return;
     }

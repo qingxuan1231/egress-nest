@@ -376,12 +376,15 @@ class _MultiBody extends StatelessWidget {
                         ),
                         const Spacer(),
                         MphSwitch(
-                          // 开关显示的是**真正在生效**（注册表实际指向本应用且端口在跑），
-                          // 不是「用户点过没有」：勾着却写着「未开启」就是自相矛盾
-                          value: effective,
-                          tip: L.s('打开才写系统代理/PAC；关掉按接管前的备份恢复原值'),
-                          onChanged: (on) async {
-                            final msg = on
+                          // 用户 2026-12-28 报：端口没启用时点了开关，提示「已开启」但
+                          // 开关不动、也关不掉。原因是这里显示的是「是否已生效」，
+                          // 没有端口在跑就恒为 false —— 点下去永远是「开」，关不掉。
+                          // 开关必须只表示「接管开着没有」（store.systemTakeover），
+                          // 生效与否交给左边「已生效/未生效」标签和红字说明。
+                          value: on,
+                          tip: L.s('打开才写系统代理/PAC（至少要有一个端口在跑）；关掉按接管前的备份恢复原值'),
+                          onChanged: (want) async {
+                            final msg = want
                                 ? await state.takeoverSystem()
                                 : await state.releaseSystem();
                             if (context.mounted) toast(context, msg);
