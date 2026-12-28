@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="design/icon/tree_mark128.png" width="96" alt="EgressNest">
+  <img src="assets/app_mark.png" width="96" alt="EgressNest">
 </p>
 
 <h1 align="center">EgressNest</h1>
