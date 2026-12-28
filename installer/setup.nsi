@@ -1,0 +1,209 @@
+﻿; EgressNest 安装包脚本（免管理员，装到当前用户目录）
+Unicode true
+!include "MUI2.nsh"
+!include "FileFunc.nsh"
+!include "LogicLib.nsh"
+
+!define APP_NAME "EgressNest"
+!define APP_VERSION "0.5.1"
+!define APP_EXE "egress_nest.exe"
+!define REG_INST "Software\EgressNest"
+!define REG_UNINST "Software\Microsoft\Windows\CurrentVersion\Uninstall\EgressNest"
+
+; 改名前的旧版本信息：只用来找出旧安装目录、清掉旧快捷方式/旧注册表/旧自启值。
+; 应用与文档都不再以旧名自称，这里纯粹是升级清理用。
+!define OLD_APP_NAME "Mihomo Port Hub"
+!define OLD_APP_EXE "mihomo_port_hub.exe"
+!define OLD_REG_INST "Software\MihomoPortHub"
+!define OLD_REG_UNINST "Software\Microsoft\Windows\CurrentVersion\Uninstall\MihomoPortHub"
+!define OLD_RUN_VALUE "MihomoPortHub"
+!define RUN_KEY "Software\Microsoft\Windows\CurrentVersion\Run"
+
+Var OLDINSTDIR
+Var CLEANOLD
+
+Name "${APP_NAME}"
+OutFile "EgressNest-${APP_VERSION}-setup.exe"
+InstallDir "$LOCALAPPDATA\Programs\EgressNest"
+InstallDirRegKey HKCU "${REG_INST}" "InstallDir"
+RequestExecutionLevel user
+SetCompressor /SOLID lzma
+SetCompressorDictSize 32
+BrandingText "${APP_NAME} ${APP_VERSION}"
+
+; 改名后口径：
+;  - 旧名安装目录（含 Program Files 下的历史目录、自定义目录）一律迁到新目录，
+;    装完删掉旧目录与旧快捷方式、旧注册表、旧自启值 —— 只留一套，不装出两份；
+;  - 用户数据（%APPDATA%）不受影响：新版首启会把旧目录数据复制到新名目录，旧目录保留。
+Function .onInit
+  StrCpy $0 ""
+  ; 1) 安装位置：新注册表（已装过新版）→ 旧注册表 → 旧卸载项 → 常见目录
+  ReadRegStr $0 HKCU "${REG_INST}" "InstallDir"
+  ${If} $0 == ""
+    ReadRegStr $0 HKCU "${OLD_REG_INST}" "InstallDir"
+  ${EndIf}
+  ${If} $0 == ""
+    ReadRegStr $0 HKCU "${OLD_REG_UNINST}" "InstallLocation"
+  ${EndIf}
+  ${If} $0 == ""
+    ${If} ${FileExists} "$LOCALAPPDATA\Programs\${OLD_APP_NAME}\${OLD_APP_EXE}"
+      StrCpy $0 "$LOCALAPPDATA\Programs\${OLD_APP_NAME}"
+    ${EndIf}
+  ${EndIf}
+  ${If} $0 == ""
+    ${If} ${FileExists} "$PROGRAMFILES32\${OLD_APP_NAME}\${OLD_APP_EXE}"
+      StrCpy $0 "$PROGRAMFILES32\${OLD_APP_NAME}"
+    ${ElseIf} ${FileExists} "$PROGRAMFILES64\${OLD_APP_NAME}\${OLD_APP_EXE}"
+      StrCpy $0 "$PROGRAMFILES64\${OLD_APP_NAME}"
+    ${EndIf}
+  ${EndIf}
+  StrCpy $OLDINSTDIR "$0"
+  StrCpy $CLEANOLD "0"
+
+  ; 2) 统一装到新目录（改名后目录也换了）
+  StrCpy $INSTDIR "$LOCALAPPDATA\Programs\EgressNest"
+  ${If} $0 != ""
+    ${If} $0 != "$INSTDIR"
+      StrCpy $CLEANOLD "1"
+      ${IfNot} ${Silent}
+        MessageBox MB_OK|MB_ICONINFORMATION "检测到改名前的旧版本：$\r$\n$0$\r$\n$\r$\n这次安装到：$\r$\n$INSTDIR$\r$\n$\r$\n安装完成后会删除旧目录和旧快捷方式（不会留下两套）。订阅、设置、端口档案在 %APPDATA% 里，升级后自动沿用。"
+      ${EndIf}
+    ${EndIf}
+  ${Else}
+    ${IfNot} ${Silent}
+      MessageBox MB_OK|MB_ICONINFORMATION "没有检测到以前的安装记录（注册表与常见目录都没有）。$\r$\n$\r$\n这次安装到：$\r$\n$INSTDIR$\r$\n"
+    ${EndIf}
+  ${EndIf}
+
+  ; 3) 旧进程还在跑：新旧两个 exe 名都认，明说 + 一键正常退出
+  StrCpy $2 0
+  ${Do}
+    StrCpy $4 ""
+    nsExec::ExecToStack 'cmd /c tasklist /FI "IMAGENAME eq ${APP_EXE}" /NH | findstr /I /C:"${APP_EXE}"'
+    Pop $3
+    Pop $4
+    ${If} $4 == ""
+      nsExec::ExecToStack 'cmd /c tasklist /FI "IMAGENAME eq ${OLD_APP_EXE}" /NH | findstr /I /C:"${OLD_APP_EXE}"'
+      Pop $3
+      Pop $5
+      StrCpy $4 "$5"
+    ${EndIf}
+    ${If} $4 == ""
+      ${ExitDo}
+    ${EndIf}
+    ${If} $2 >= 3
+      ${IfNot} ${Silent}
+        MessageBox MB_OK|MB_ICONSTOP "${APP_NAME}（或改名前的旧版本）还在运行，正常退出没能完成。$\r$\n请右键托盘图标 →「退出」，或在任务管理器里结束它，然后重新运行安装包。"
+      ${EndIf}
+      Abort
+    ${EndIf}
+    IntOp $2 $2 + 1
+    ${IfNot} ${Silent}
+      MessageBox MB_OKCANCEL|MB_ICONEXCLAMATION "检测到 ${APP_NAME} 正在运行。$\r$\n$\r$\n点「确定」：让它正常退出（停内核、恢复系统代理、移除托盘图标）后继续安装。$\r$\n点「取消」：退出安装，稍后自己关掉再装。"
+      Pop $3
+      ${If} $3 == IDCANCEL
+        Abort
+      ${EndIf}
+    ${EndIf}
+    ${If} ${FileExists} "$OLDINSTDIR\${OLD_APP_EXE}"
+      nsExec::Exec '"$OLDINSTDIR\${OLD_APP_EXE}" --quit'
+    ${ElseIf} ${FileExists} "$INSTDIR\${APP_EXE}"
+      nsExec::Exec '"$INSTDIR\${APP_EXE}" --quit'
+    ${EndIf}
+    Pop $3
+    Sleep 6000
+  ${Loop}
+FunctionEnd
+
+!define MUI_ICON "app.ico"
+!define MUI_UNICON "app.ico"
+!define MUI_ABORTWARNING
+!define MUI_FINISHPAGE_RUN "$INSTDIR\${APP_EXE}"
+!define MUI_FINISHPAGE_RUN_TEXT "立即启动 ${APP_NAME}"
+
+!insertmacro MUI_PAGE_WELCOME
+!insertmacro MUI_PAGE_LICENSE "LICENSE"
+!insertmacro MUI_PAGE_DIRECTORY
+!insertmacro MUI_PAGE_INSTFILES
+!insertmacro MUI_PAGE_FINISH
+!insertmacro MUI_UNPAGE_CONFIRM
+!insertmacro MUI_UNPAGE_INSTFILES
+!insertmacro MUI_LANGUAGE "SimpChinese"
+
+Section "主程序" SecMain
+  SectionIn RO
+  SetOutPath "$INSTDIR"
+  File /r "app\*.*"
+  File "LICENSE"
+  File "NOTICE.md"
+
+  CreateShortCut "$DESKTOP\${APP_NAME}.lnk" "$INSTDIR\${APP_EXE}"
+  CreateDirectory "$SMPROGRAMS\${APP_NAME}"
+  CreateShortCut "$SMPROGRAMS\${APP_NAME}\${APP_NAME}.lnk" "$INSTDIR\${APP_EXE}"
+  CreateShortCut "$SMPROGRAMS\${APP_NAME}\卸载 ${APP_NAME}.lnk" "$INSTDIR\uninstall.exe"
+
+  WriteUninstaller "$INSTDIR\uninstall.exe"
+
+  WriteRegStr HKCU "${REG_INST}" "InstallDir" "$INSTDIR"
+  WriteRegStr HKCU "${REG_UNINST}" "DisplayName" "${APP_NAME}"
+  WriteRegStr HKCU "${REG_UNINST}" "DisplayVersion" "${APP_VERSION}"
+  WriteRegStr HKCU "${REG_UNINST}" "Publisher" "${APP_NAME}"
+  WriteRegStr HKCU "${REG_UNINST}" "DisplayIcon" "$INSTDIR\${APP_EXE}"
+  WriteRegStr HKCU "${REG_UNINST}" "UninstallString" '"$INSTDIR\uninstall.exe"'
+  WriteRegStr HKCU "${REG_UNINST}" "InstallLocation" "$INSTDIR"
+  WriteRegDWORD HKCU "${REG_UNINST}" "NoModify" 1
+  WriteRegDWORD HKCU "${REG_UNINST}" "NoRepair" 1
+
+  ${GetSize} "$INSTDIR" "/S=0K" $0 $1 $2
+  IntFmt $0 "0x%08X" $0
+  WriteRegDWORD HKCU "${REG_UNINST}" "EstimatedSize" "$0"
+
+  ; 4) 旧版本收尾：旧自启值搬到新值名（指向新 exe），旧快捷方式/旧目录/旧注册表清掉
+  ReadRegStr $6 HKCU "${RUN_KEY}" "${OLD_RUN_VALUE}"
+  ${If} $6 != ""
+    WriteRegStr HKCU "${RUN_KEY}" "${APP_NAME}" '"$INSTDIR\${APP_EXE}" --silent'
+    DeleteRegValue HKCU "${RUN_KEY}" "${OLD_RUN_VALUE}"
+  ${EndIf}
+
+  Delete "$DESKTOP\${OLD_APP_NAME}.lnk"
+  Delete "$SMPROGRAMS\${OLD_APP_NAME}\${OLD_APP_NAME}.lnk"
+  Delete "$SMPROGRAMS\${OLD_APP_NAME}\卸载 ${OLD_APP_NAME}.lnk"
+  RMDir "$SMPROGRAMS\${OLD_APP_NAME}"
+  DeleteRegKey HKCU "${OLD_REG_UNINST}"
+  DeleteRegKey HKCU "${OLD_REG_INST}"
+  ${If} $CLEANOLD == "1"
+    ${If} $OLDINSTDIR != $INSTDIR
+      DetailPrint "清理旧安装目录：$OLDINSTDIR"
+      RMDir /r "$OLDINSTDIR"
+      ${If} ${FileExists} "$OLDINSTDIR\${OLD_APP_EXE}"
+        ${IfNot} ${Silent}
+          MessageBox MB_OK|MB_ICONEXCLAMATION "旧目录没能完全删除（可能没有权限或文件被占用）：$\r$\n$OLDINSTDIR$\r$\n$\r$\n请手动删掉这个目录，避免留下两套程序。"
+        ${EndIf}
+      ${EndIf}
+    ${EndIf}
+  ${EndIf}
+SectionEnd
+
+Section "Uninstall"
+  Delete "$DESKTOP\${APP_NAME}.lnk"
+  Delete "$SMPROGRAMS\${APP_NAME}\${APP_NAME}.lnk"
+  Delete "$SMPROGRAMS\${APP_NAME}\卸载 ${APP_NAME}.lnk"
+  RMDir "$SMPROGRAMS\${APP_NAME}"
+
+  ; 旧名残留一起清（改名前的快捷方式）
+  Delete "$DESKTOP\${OLD_APP_NAME}.lnk"
+  Delete "$SMPROGRAMS\${OLD_APP_NAME}\${OLD_APP_NAME}.lnk"
+  Delete "$SMPROGRAMS\${OLD_APP_NAME}\卸载 ${OLD_APP_NAME}.lnk"
+  RMDir "$SMPROGRAMS\${OLD_APP_NAME}"
+
+  DeleteRegValue HKCU "${RUN_KEY}" "${APP_NAME}"
+  DeleteRegValue HKCU "${RUN_KEY}" "${OLD_RUN_VALUE}"
+
+  ; 用户数据（%APPDATA%\egress-nest 与迁移保留的旧目录）默认保留，避免误删订阅与实例配置
+  RMDir /r "$INSTDIR"
+
+  DeleteRegKey HKCU "${REG_UNINST}"
+  DeleteRegKey HKCU "${REG_INST}"
+  DeleteRegKey HKCU "${OLD_REG_UNINST}"
+  DeleteRegKey HKCU "${OLD_REG_INST}"
+SectionEnd

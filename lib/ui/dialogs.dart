@@ -1,0 +1,1800 @@
+part of '../ui.dart';
+
+Future<void> showInstanceDialog(
+  BuildContext context,
+  AppState state, {
+  Instance? instance,
+}) async {
+  final nameCtl = TextEditingController(text: instance?.name ?? '');
+  final portCtl = TextEditingController(
+    text: '${instance?.port ?? _suggestPort(state, 17890)}',
+  );
+  final ctrlCtl = TextEditingController(
+    text: '${instance?.ctrlPort ?? (_suggestPort(state, 17890) + 1000)}',
+  );
+  final subCtl = TextEditingController(text: instance?.subscription ?? '');
+  final noteCtl = TextEditingController(text: instance?.note ?? '');
+  var mode = instance?.mode ?? 'rule';
+
+  // 节点池选择：默认把所有订阅并成一个池（正好就是「一条订阅只导一次、节点共享」）
+  final allIds = state.profiles.map((profile) => profile.id).toList();
+  final poolIds = <String>{
+    if (instance != null && instance.poolIds.isNotEmpty)
+      ...instance.poolIds
+    else if (instance == null)
+      ...allIds,
+  };
+  var pickKind = instance?.pickKind ?? (allIds.isEmpty ? 'sub' : 'region');
+  if (pickKind == 'sub' && instance?.poolIds.isNotEmpty == true) {
+    pickKind = 'region';
+  }
+  var pickValue = instance?.pickValue ?? '';
+  var udp = instance?.udp ?? true;
+  var autoStart = instance?.autoStart ?? false;
+  var autoFailover = instance?.autoFailover ?? true;
+  var pinned = instance?.pinned ?? false;
+  var allowLan = instance?.allowLan ?? false;
+  var ruleDomesticDirect = instance?.ruleDomesticDirect ?? false;
+  var ruleAdBlock = instance?.ruleAdBlock ?? false;
+  var streamRegion = instance?.streamRegion ?? '';
+  // 规则来源三档 + 原规则跑哪条订阅（都随档案保存）
+  var ruleSource = instance?.ruleSource ?? 'fixed';
+  var ruleProfileId = instance?.ruleProfileId ?? '';
+  final lanUserCtl = TextEditingController(text: instance?.lanUser ?? '');
+  final lanPassCtl = TextEditingController(text: instance?.lanPass ?? '');
+  final intervalCtl = TextEditingController(
+    text: '${instance?.speedInterval ?? 0}',
+  );
+  final thresholdCtl = TextEditingController(
+    text: '${instance?.delayThreshold ?? state.store.poolThreshold}',
+  );
+
+  final formKey = GlobalKey<FormState>();
+
+  await showDialog<void>(
+    context: context,
+    builder: (ctx) {
+      return StatefulBuilder(
+        builder: (ctx, setLocal) {
+          final editing = instance != null;
+          final inScope = state.pool.nodes
+              .where(
+                (node) => poolIds.isEmpty || poolIds.contains(node.profileId),
+              )
+              .toList();
+          final regions = <String, int>{};
+          for (final node in inScope) {
+            regions[node.region] = (regions[node.region] ?? 0) + 1;
+          }
+          final regionKeys = regions.keys.toList()
+            ..sort((a, b) => (regions[b] ?? 0).compareTo(regions[a] ?? 0));
+          if (pickKind == 'region' &&
+              (pickValue.isEmpty || !regions.containsKey(pickValue))) {
+            // 没选过地区 / 原来的地区没了：落到节点最多的地区，不让它变成空池
+            pickValue = regionKeys.isEmpty ? '' : regionKeys.first;
+          }
+          return AlertDialog(
+            title: Text(
+              editing ? L.s('编辑端口档案') : L.s('新建端口档案'),
+              style: TextStyle(color: kText, fontSize: 17),
+            ),
+            content: SizedBox(
+              width: 560,
+              child: Form(
+                key: formKey,
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: _Field(
+                              controller: nameCtl,
+                              label: L.s('名称'),
+                              hint: L.s('例如：云家宽-1'),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          SizedBox(
+                            width: 110,
+                            child: _Field(
+                              controller: portCtl,
+                              label: L.s('端口'),
+                              hint: '17890',
+                              keyboardType: TextInputType.number,
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          SizedBox(
+                            width: 110,
+                            child: _Field(
+                              controller: ctrlCtl,
+                              label: L.s('控制端口'),
+                              hint: '18890',
+                              keyboardType: TextInputType.number,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: MphSpace.s10),
+                      Text(
+                        L.s('节点池（多条订阅只解析一次，各端口共用）'),
+                        style: TextStyle(
+                          color: kTextDim,
+                          fontSize: MphTextSize.caption,
+                        ),
+                      ),
+                      const SizedBox(height: MphSpace.s6),
+                      if (state.profiles.isEmpty)
+                        Text(
+                          L.s('还没有订阅：先去「订阅」页添加，或留空做纯直连端口'),
+                          style: TextStyle(
+                            color: kTextFaint,
+                            fontSize: MphTextSize.caption,
+                          ),
+                        )
+                      else
+                        Wrap(
+                          spacing: MphSpace.s10,
+                          runSpacing: MphSpace.xs,
+                          children: [
+                            for (final profile in state.profiles)
+                              _PoolSourceChip(
+                                label: profile.name,
+                                count: inScope
+                                    .where((n) => n.profileId == profile.id)
+                                    .length,
+                                selected: poolIds.contains(profile.id),
+                                onTap: () {
+                                  setLocal(() {
+                                    if (poolIds.contains(profile.id)) {
+                                      poolIds.remove(profile.id);
+                                    } else {
+                                      poolIds.add(profile.id);
+                                    }
+                                  });
+                                },
+                              ),
+                          ],
+                        ),
+                      const SizedBox(height: MphSpace.s10),
+                      Row(
+                        children: [
+                          Text(
+                            L.s('选择方式'),
+                            style: TextStyle(
+                              color: kTextDim,
+                              fontSize: MphTextSize.caption,
+                            ),
+                          ),
+                          const SizedBox(width: MphSpace.s10),
+                          _PickKindChip(
+                            label: L.s('地区池'),
+                            active: pickKind == 'region',
+                            onTap: () => setLocal(() => pickKind = 'region'),
+                          ),
+                          const SizedBox(width: MphSpace.s6),
+                          _PickKindChip(
+                            label: L.s('单个节点'),
+                            active: pickKind == 'node',
+                            onTap: () => setLocal(() => pickKind = 'node'),
+                          ),
+                          const SizedBox(width: MphSpace.s6),
+                          _PickKindChip(
+                            label: L.s('整条订阅'),
+                            active: pickKind == 'sub',
+                            onTap: () => setLocal(() => pickKind = 'sub'),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: MphSpace.sm),
+                      if (pickKind == 'region')
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              L.s('地区（自动在同地区内选延迟最低的）'),
+                              style: TextStyle(color: kTextFaint, fontSize: 11),
+                            ),
+                            const SizedBox(height: MphSpace.xs),
+                            MphSelect<String>(
+                              value: pickValue,
+                              placeholder: L.s('选择一个地区池'),
+                              options: [
+                                for (final key in regionKeys)
+                                  MphOption(
+                                    key,
+                                    regionLabel(key),
+                                    hint: L.f('{0} 个节点', [regions[key]]),
+                                  ),
+                              ],
+                              onChanged: (value) =>
+                                  setLocal(() => pickValue = value),
+                            ),
+                          ],
+                        )
+                      else if (pickKind == 'node')
+                        OutlinedButton.icon(
+                          style: OutlinedButton.styleFrom(
+                            alignment: Alignment.centerLeft,
+                            side: BorderSide(color: kLine),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: MphSpace.md,
+                              vertical: MphSpace.md,
+                            ),
+                          ),
+                          onPressed: () async {
+                            final picked = await _pickPoolNode(
+                              ctx,
+                              state,
+                              poolIds.toList(),
+                              pickValue,
+                            );
+                            if (picked != null) {
+                              setLocal(() => pickValue = picked);
+                            }
+                          },
+                          icon: Icon(
+                            Icons.search_rounded,
+                            size: MphIcon.sm,
+                            color: kTextDim,
+                          ),
+                          label: Text(
+                            pickValue.isEmpty ? L.s('选择节点（可搜索）') : taiwanSafe(pickValue),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: pickValue.isEmpty ? kTextFaint : kText,
+                            ),
+                          ),
+                        )
+                      else
+                        Text(
+                          L.s('整条订阅的全部节点都会进 PROXY 组，默认用第一个，可在总览卡片里换。'),
+                          style: TextStyle(
+                            color: kTextFaint,
+                            fontSize: MphTextSize.caption,
+                          ),
+                        ),
+                      const SizedBox(height: MphSpace.s10),
+                      // 规则来源三档（用户 2026-12-27 18:42 定版）：
+                      // 固定出口（默认，可绑 MuseIsle）/ 原规则（跑订阅规则，出口不固定）/ 自定义规则集
+                      Text(
+                        L.s('规则来源'),
+                        style: TextStyle(
+                          color: kTextDim,
+                          fontSize: MphTextSize.caption,
+                        ),
+                      ),
+                      const SizedBox(height: MphSpace.s6),
+                      Wrap(
+                        spacing: MphSpace.s6,
+                        runSpacing: MphSpace.xs,
+                        children: [
+                          _PickKindChip(
+                            label: L.s('固定出口（默认）'),
+                            active: ruleSource == 'fixed',
+                            onTap: () => setLocal(() => ruleSource = 'fixed'),
+                          ),
+                          _PickKindChip(
+                            label: L.s('原规则（订阅策略组）'),
+                            active: ruleSource == 'original',
+                            onTap: () => setLocal(() => ruleSource = 'original'),
+                          ),
+                          _PickKindChip(
+                            label: L.s('自定义规则集'),
+                            active: ruleSource == 'custom',
+                            onTap: () => setLocal(() => ruleSource = 'custom'),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: MphSpace.xs),
+                      Text(
+                        ruleSource == 'original'
+                            ? L.s('原规则：完整跑订阅自己的策略组和规则，出口不固定、本口不标地区、不能绑 MuseIsle；组名对不上会直接报错不静默丢规则。')
+                            : ruleSource == 'custom'
+                            ? L.s('自定义规则集：跑本应用的国内直连/广告拦截规则，出口仍是本口固定地区节点。')
+                            : L.s('固定出口：不跑订阅原规则，全部流量走本口地区节点，出口固定可预测（MuseIsle 绑定靠它）。'),
+                        style: TextStyle(
+                          color: kTextFaint,
+                          fontSize: MphTextSize.caption,
+                        ),
+                      ),
+                      if (ruleSource == 'original') ...[
+                        const SizedBox(height: MphSpace.s6),
+                        MphSelect<String>(
+                          value: ruleProfileId,
+                          placeholder: L.s('选择跑哪条订阅的整包规则'),
+                          options: [
+                            for (final profile in state.profiles)
+                              MphOption(
+                                profile.id,
+                                L.f('{0} · {1} 条规则 / {2} 组', [
+                                  profile.name,
+                                  '${profile.ruleCount}',
+                                  '${profile.groupCount}',
+                                ]),
+                              ),
+                          ],
+                          onChanged: (value) =>
+                              setLocal(() => ruleProfileId = value),
+                        ),
+                        if (ruleProfileId.isNotEmpty)
+                          () {
+                            SubProfile? picked;
+                            for (final profile in state.profiles) {
+                              if (profile.id == ruleProfileId) picked = profile;
+                            }
+                            final pkg = state.packageOfProfile(picked);
+                            if (pkg.ok && !pkg.hasRules) {
+                              return Padding(
+                                padding: const EdgeInsets.only(top: MphSpace.xs),
+                                child: Text(
+                                  L.s('这条订阅里没有 rules / 策略组，原规则模式起不来：请换一条，或改用固定出口'),
+                                  style: TextStyle(
+                                    color: kRed,
+                                    fontSize: MphTextSize.caption,
+                                  ),
+                                ),
+                              );
+                            }
+                            return const SizedBox.shrink();
+                          }(),
+                      ],
+                      const SizedBox(height: MphSpace.s10),
+                      MphFold(
+                        storageKey: 'dlg.inst.adv',
+                        title: L.s('高级（UDP / 自启 / 自动切换 / 测速）'),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Wrap(
+                              spacing: MphSpace.sm,
+                              runSpacing: MphSpace.xs,
+                              children: [
+                                _PickKindChip(
+                                  label: 'UDP',
+                                  active: udp,
+                                  onTap: () => setLocal(() => udp = !udp),
+                                ),
+                                _PickKindChip(
+                                  label: L.s('开机自启'),
+                                  active: autoStart,
+                                  onTap: () =>
+                                      setLocal(() => autoStart = !autoStart),
+                                ),
+                                _PickKindChip(
+                                  label: L.s('断线自动切换'),
+                                  active: autoFailover,
+                                  onTap: () => setLocal(
+                                    () => autoFailover = !autoFailover,
+                                  ),
+                                ),
+                                _PickKindChip(
+                                  label: L.s('钉住当前节点'),
+                                  active: pinned,
+                                  onTap: () => setLocal(() => pinned = !pinned),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: MphSpace.sm),
+                            Row(
+                              children: [
+                                SizedBox(
+                                  width: 82,
+                                  child: Text(
+                                    L.s('内核模式'),
+                                    style: TextStyle(
+                                      color: kTextFaint,
+                                      fontSize: 11,
+                                    ),
+                                  ),
+                                ),
+                                Expanded(
+                                  child: MphSelect<String>(
+                                    value: mode,
+                                    options: [
+                                      MphOption('rule', L.s('规则')),
+                                      MphOption('global', L.s('全局')),
+                                      MphOption('direct', L.s('直连')),
+                                    ],
+                                    onChanged: (value) =>
+                                        setLocal(() => mode = value),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: MphSpace.sm),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: _Field(
+                                    controller: thresholdCtl,
+                                    label: L.s('延迟阈值（毫秒）'),
+                                    hint: '800',
+                                    keyboardType: TextInputType.number,
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: _Field(
+                                    controller: intervalCtl,
+                                    label: L.s('测速间隔（秒，0=关）'),
+                                    hint: '0',
+                                    keyboardType: TextInputType.number,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: MphSpace.xs),
+                            Text(
+                              L.f('阈值与间隔留 0 时用设置页里的全局值：健康检查 {0}s / 阈值 {1}ms / 冷却 {2}s', [state.store.poolInterval, state.store.poolThreshold, state.store.poolCooldown]),
+                              style: TextStyle(
+                                color: kTextFaint,
+                                fontSize: MphTextSize.micro,
+                              ),
+                            ),
+                            const Divider(height: MphSpace.xl),
+                            // 局域网共享：默认关；开了必须留认证，否则同网段谁都能用
+                            Wrap(
+                              spacing: MphSpace.sm,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                _PickKindChip(
+                                  label: L.s('局域网共享'),
+                                  active: allowLan,
+                                  onTap: () =>
+                                      setLocal(() => allowLan = !allowLan),
+                                ),
+                                Text(
+                                  allowLan
+                                      ? L.f('已开启：同网段设备可用 本机IP:{0} 连接，请务必填账号', [portCtl.text])
+                                      : L.s('默认关闭：只绑 127.0.0.1，别的机器连不上'),
+                                  style: TextStyle(
+                                    color: allowLan ? kRed : kTextFaint,
+                                    fontSize: MphTextSize.micro,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            if (allowLan)
+                              Padding(
+                                padding: const EdgeInsets.only(
+                                  top: MphSpace.sm,
+                                ),
+                                child: Row(
+                                  children: [
+                                    Expanded(
+                                      child: _Field(
+                                        controller: lanUserCtl,
+                                        label: L.s('认证用户名'),
+                                        hint: L.s('例如 mph'),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 10),
+                                    Expanded(
+                                      child: _Field(
+                                        controller: lanPassCtl,
+                                        label: L.s('认证密码'),
+                                        hint: L.s('自己定一个'),
+                                        obscure: true,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            const Divider(height: MphSpace.xl),
+                            // 常用规则集：三个开关直接写进这个端口的内核规则
+                            Wrap(
+                              spacing: MphSpace.sm,
+                              runSpacing: MphSpace.xs,
+                              children: [
+                                _PickKindChip(
+                                  label: L.s('国内直连'),
+                                  active: ruleDomesticDirect,
+                                  onTap: () => setLocal(
+                                    () => ruleDomesticDirect =
+                                        !ruleDomesticDirect,
+                                  ),
+                                ),
+                                _PickKindChip(
+                                  label: L.s('广告拦截'),
+                                  active: ruleAdBlock,
+                                  onTap: () => setLocal(
+                                    () => ruleAdBlock = !ruleAdBlock,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: MphSpace.sm),
+                            Row(
+                              children: [
+                                SizedBox(
+                                  width: 130,
+                                  child: Text(
+                                    L.s('流媒体地区池'),
+                                    style: TextStyle(
+                                      color: kTextFaint,
+                                      fontSize: 11,
+                                    ),
+                                  ),
+                                ),
+                                Expanded(
+                                  child: MphSelect<String>(
+                                    value: streamRegion,
+                                    placeholder: L.s('不启用'),
+                                    options: [
+                                      MphOption('', L.s('不启用')),
+                                      for (final key in regionKeys)
+                                        MphOption(
+                                          key,
+                                          regionLabel(key),
+                                          hint: L.f('{0} 个节点', [regions[key]]),
+                                        ),
+                                    ],
+                                    onChanged: (value) =>
+                                        setLocal(() => streamRegion = value),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: MphSpace.s6),
+                      MphFold(
+                        storageKey: 'dlg.inst.legacy',
+                        title: L.s('旧模式：整条订阅直连 provider'),
+                        child: _Field(
+                          controller: subCtl,
+                          label: L.s('订阅链接或本机 yml（节点池为空时才用它）'),
+                          hint: L.s('留空 = 纯直连端口'),
+                          maxLines: 2,
+                        ),
+                      ),
+                      const SizedBox(height: MphSpace.s6),
+                      _Field(controller: noteCtl, label: L.s('备注'), hint: L.s('可选')),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: Text(L.s('取消')),
+              ),
+              TextButton(
+                onPressed: () async {
+                  if (!(formKey.currentState?.validate() ?? false)) return;
+                  final port = int.tryParse(portCtl.text.trim()) ?? 0;
+                  final ctrl = int.tryParse(ctrlCtl.text.trim()) ?? 0;
+                  final ids = poolIds.toList();
+                  final kind = ids.isEmpty ? 'sub' : pickKind;
+                  final value = switch (kind) {
+                    'region' => pickValue,
+                    'node' => pickValue,
+                    _ => '',
+                  };
+                  if (ids.isNotEmpty && kind == 'region' && value.isEmpty) {
+                    toast(ctx, L.s('这个池子里没有节点可选，先去订阅页更新订阅'), error: true);
+                    return;
+                  }
+                  if (ids.isNotEmpty && kind == 'node' && value.isEmpty) {
+                    toast(ctx, L.s('还没选节点'), error: true);
+                    return;
+                  }
+                  try {
+                    final interval = int.tryParse(intervalCtl.text.trim()) ?? 0;
+                    final threshold =
+                        int.tryParse(thresholdCtl.text.trim()) ?? 0;
+                    if (editing) {
+                      await state.updateInstance(
+                        instance.id,
+                        name: nameCtl.text,
+                        port: port,
+                        ctrlPort: ctrl,
+                        subscription: subCtl.text,
+                        mode: mode,
+                        note: noteCtl.text,
+                        poolIds: ids,
+                        pickKind: kind,
+                        pickValue: value,
+                        udp: udp,
+                        autoStart: autoStart,
+                        autoFailover: autoFailover,
+                        speedInterval: interval < 0 ? 0 : interval,
+                        delayThreshold: threshold <= 0
+                            ? state.store.poolThreshold
+                            : threshold,
+                        pinned: pinned,
+                        allowLan: allowLan,
+                        lanUser: lanUserCtl.text.trim(),
+                        lanPass: lanPassCtl.text,
+                        ruleDomesticDirect: ruleDomesticDirect,
+                        ruleAdBlock: ruleAdBlock,
+                        streamRegion: streamRegion,
+                      );
+                    } else {
+                      final created = await state.createInstance(
+                        name: nameCtl.text,
+                        port: port,
+                        ctrlPort: ctrl,
+                        subscription: subCtl.text,
+                        mode: mode,
+                        note: noteCtl.text,
+                        poolIds: ids,
+                        pickKind: kind,
+                        pickValue: value,
+                        udp: udp,
+                        autoStart: autoStart,
+                        autoFailover: autoFailover,
+                        speedInterval: interval < 0 ? 0 : interval,
+                        delayThreshold: threshold <= 0
+                            ? state.store.poolThreshold
+                            : threshold,
+                        pinned: pinned,
+                        allowLan: allowLan,
+                        lanUser: lanUserCtl.text.trim(),
+                        lanPass: lanPassCtl.text,
+                        ruleDomesticDirect: ruleDomesticDirect,
+                        ruleAdBlock: ruleAdBlock,
+                        streamRegion: streamRegion,
+                      );
+                      // 新建后把规则来源落库（固定出口是默认值，不必多写一次）
+                      if (ruleSource != 'fixed' || ruleProfileId.isNotEmpty) {
+                        if (ruleProfileId.isNotEmpty) {
+                          await state.setRuleProfile(created.id, ruleProfileId);
+                        }
+                        if (ruleSource != 'fixed') {
+                          await state.setRuleSource(created.id, ruleSource);
+                        }
+                      }
+                    }
+                    // 编辑已有档案：规则来源改了也当场落库并（在跑就）重启
+                    if (editing &&
+                        (ruleSource != instance.ruleSource ||
+                            ruleProfileId != instance.ruleProfileId)) {
+                      if (ruleProfileId != instance.ruleProfileId &&
+                          ruleProfileId.isNotEmpty) {
+                        await state.setRuleProfile(instance.id, ruleProfileId);
+                      }
+                      if (ruleSource != instance.ruleSource) {
+                        await state.setRuleSource(instance.id, ruleSource);
+                      }
+                    }
+                    if (ctx.mounted) Navigator.pop(ctx);
+                  } catch (err) {
+                    if (ctx.mounted) {
+                      toast(
+                        ctx,
+                        err is StateError ? err.message : err.toString(),
+                        error: true,
+                      );
+                    }
+                  }
+                },
+                child: Text(
+                  editing ? L.s('保存') : L.s('创建'),
+                  style: TextStyle(color: kAccent),
+                ),
+              ),
+            ],
+          );
+        },
+      );
+    },
+  );
+  nameCtl.dispose();
+  portCtl.dispose();
+  ctrlCtl.dispose();
+  subCtl.dispose();
+  noteCtl.dispose();
+  intervalCtl.dispose();
+  thresholdCtl.dispose();
+  lanUserCtl.dispose();
+  lanPassCtl.dispose();
+}
+
+/// 订阅池里的一条订阅：名字 + 节点数，点一下选中/取消
+class _PoolSourceChip extends StatelessWidget {
+  const _PoolSourceChip({
+    required this.label,
+    required this.count,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final int count;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return _HoverHit(
+      onTap: onTap,
+      dim: false,
+      focusRadius: MphRadius.pill,
+      builder: (context, hovered, pressed) => Container(
+        padding: const EdgeInsets.symmetric(
+          horizontal: MphSpace.s10,
+          vertical: MphSpace.s6,
+        ),
+        decoration: BoxDecoration(
+          color: selected ? kAccent.withValues(alpha: 0.16) : kPanelSoft,
+          borderRadius: BorderRadius.circular(MphRadius.pill),
+          border: Border.all(
+            color: selected ? kAccent.withValues(alpha: 0.55) : kLine,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              selected ? Icons.check_circle_rounded : Icons.circle_outlined,
+              size: MphIcon.xs,
+              color: selected ? kAccent : kTextFaint,
+            ),
+            const SizedBox(width: MphSpace.s6),
+            Text(
+              label,
+              style: TextStyle(
+                color: selected ? kText : kTextDim,
+                fontSize: MphTextSize.caption,
+              ),
+            ),
+            const SizedBox(width: MphSpace.s6),
+            MphNum.text('$count', size: MphTextSize.micro, color: kTextFaint),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 选「地区池 / 单个节点 / 整条订阅」
+class _PickKindChip extends StatelessWidget {
+  const _PickKindChip({
+    required this.label,
+    required this.active,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool active;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return _HoverHit(
+      onTap: onTap,
+      dim: false,
+      focusRadius: MphRadius.pill,
+      builder: (context, hovered, pressed) => Container(
+        padding: const EdgeInsets.symmetric(
+          horizontal: MphSpace.s10,
+          vertical: 5,
+        ),
+        decoration: BoxDecoration(
+          color: active ? kAccent.withValues(alpha: 0.18) : kPanelSoft,
+          borderRadius: BorderRadius.circular(MphRadius.pill),
+          border: Border.all(
+            color: active ? kAccent.withValues(alpha: 0.6) : kLine,
+          ),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            color: active ? kText : kTextDim,
+            fontSize: MphTextSize.caption,
+            fontWeight: active ? FontWeight.w600 : FontWeight.w400,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 节点选择弹窗：可搜索，显示地区与来源订阅
+Future<String?> _pickPoolNode(
+  BuildContext context,
+  AppState state,
+  List<String> poolIds,
+  String current,
+) {
+  final queryCtl = TextEditingController();
+  return showDialog<String>(
+    context: context,
+    builder: (ctx) {
+      return StatefulBuilder(
+        builder: (ctx, setLocal) {
+          final query = queryCtl.text.trim().toLowerCase();
+          final nodes = state.pool.nodes
+              .where(
+                (node) => poolIds.isEmpty || poolIds.contains(node.profileId),
+              )
+              .where(
+                (node) =>
+                    query.isEmpty ||
+                    node.name.toLowerCase().contains(query) ||
+                    node.server.toLowerCase().contains(query),
+              )
+              .take(300)
+              .toList();
+          return AlertDialog(
+            title: Text(L.s('选择节点'), style: TextStyle(color: kText, fontSize: 16)),
+            content: SizedBox(
+              width: 520,
+              height: 460,
+              child: Column(
+                children: [
+                  TextField(
+                    controller: queryCtl,
+                    onChanged: (_) => setLocal(() {}),
+                    style: TextStyle(color: kText, fontSize: 13),
+                    decoration: _decoration(L.s('搜索节点名或服务器')).copyWith(
+                      hintText: L.s('例如 日本 / JP / 1.2.3.4'),
+                      hintStyle: TextStyle(color: kTextFaint, fontSize: 12),
+                    ),
+                  ),
+                  const SizedBox(height: MphSpace.s6),
+                  Expanded(
+                    child: nodes.isEmpty
+                        ? Center(
+                            child: Text(
+                              L.s('没有匹配的节点'),
+                              style: TextStyle(
+                                color: kTextFaint,
+                                fontSize: MphTextSize.caption,
+                              ),
+                            ),
+                          )
+                        : ListView.builder(
+                            itemCount: nodes.length,
+                            itemBuilder: (context, index) {
+                              final node = nodes[index];
+                              final active = node.name == current;
+                              return MphListRow(
+                                title: taiwanSafe(node.name),
+                                subtitle:
+                                    '${regionLabel(node.region)} · ${node.profileName} · ${node.delay > 0 ? '${node.delay}ms' : L.s('未测速')}',
+                                selected: active,
+                                onTap: () => Navigator.pop(ctx, node.name),
+                              );
+                            },
+                          ),
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: Text(L.s('取消')),
+              ),
+            ],
+          );
+        },
+      );
+    },
+  ).whenComplete(queryCtl.dispose);
+}
+
+int _suggestPort(AppState state, int start) {
+  final used = <int>{};
+  for (final inst in state.store.instances) {
+    used.add(inst.port);
+    used.add(inst.ctrlPort);
+  }
+  var port = start;
+  while (used.contains(port) || used.contains(port + 1000)) {
+    port++;
+  }
+  return port;
+}
+
+Future<void> showNodesDialog(
+  BuildContext context,
+  AppState state,
+  Instance inst,
+) async {
+  await showDialog<void>(
+    context: context,
+    builder: (ctx) => _NodesDialog(state: state, inst: inst),
+  );
+}
+
+class _NodesDialog extends StatefulWidget {
+  const _NodesDialog({required this.state, required this.inst});
+
+  final AppState state;
+  final Instance inst;
+
+  @override
+  State<_NodesDialog> createState() => _NodesDialogState();
+}
+
+class _NodesDialogState extends State<_NodesDialog> {
+  late Future<List<ProxyGroup>> _future = widget.state.proxies(widget.inst.id);
+  String? _switching;
+  String _query = '';
+
+  /// 正在单测的节点名（一行一个，互不影响）
+  final Set<String> _measuring = {};
+
+  Future<void> _pick(ProxyGroup group, String node) async {
+    setState(() => _switching = '${group.name}/$node');
+    try {
+      // 组里那一项「AUTO」不是节点，选它等于「交回自动」
+      if (node == 'AUTO') {
+        await widget.state.setAutoMode(widget.inst.id);
+        if (mounted) {
+          setState(() {
+            _future = widget.state.proxies(widget.inst.id);
+          });
+        }
+        return;
+      }
+      await widget.state.selectNode(widget.inst.id, group.name, node);
+      if (mounted) {
+        setState(() {
+          _future = widget.state.proxies(widget.inst.id);
+        });
+      }
+    } catch (err) {
+      if (mounted) {
+        toast(
+          context,
+          err is StateError ? err.message : err.toString(),
+          error: true,
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _switching = null);
+    }
+  }
+
+  /// 单个节点测速：切到它 → 经本实例端口真实请求 → 计时，结果留在 rt.pool.delays
+  Future<void> _measure(String node) async {
+    if (_measuring.contains(node)) return;
+    setState(() => _measuring.add(node));
+    try {
+      await widget.state.testNodeDelays(widget.inst.id, [node]);
+    } catch (err) {
+      if (mounted) {
+        toast(
+          context,
+          err is StateError ? err.message : err.toString(),
+          error: true,
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _measuring.remove(node));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final rt = widget.state.runtimeOf(widget.inst.id);
+    final delays = rt.pool.delays;
+    final prefs = widget.state.prefsOf(widget.inst.id);
+    final why = taiwanSafe(rt.pool.why);
+    return AlertDialog(
+      title: Text(
+        L.f('{0} · 节点', [widget.inst.name]),
+        style: TextStyle(color: kText, fontSize: 16),
+      ),
+      content: SizedBox(
+        width: 580,
+        height: 540,
+        child: Column(
+          children: [
+            // 为什么是现在这个节点：优先级规则一目了然，不用猜
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(
+                horizontal: MphSpace.sm,
+                vertical: 6,
+              ),
+              decoration: BoxDecoration(
+                color: kPanelSoft,
+                borderRadius: BorderRadius.circular(MphRadius.sm),
+              ),
+              child: Row(
+                children: [
+                  Icon(Icons.info_outline_rounded, size: 13, color: kTextDim),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      why.isEmpty ? L.s('还没选节点（启动端口后会自动选优）') : why,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: kTextDim, fontSize: 11),
+                    ),
+                  ),
+                  Text(L.s('恢复切回'), style: TextStyle(color: kTextDim, fontSize: 11)),
+                  MphSwitch(
+                    value: prefs.switchBack,
+                    tip: L.s('高优先节点恢复后自动切回去（带冷却，避免来回抖）'),
+                    onChanged: (value) =>
+                        widget.state.setSwitchBack(widget.inst.id, value),
+                  ),
+                ],
+              ),
+            ),
+            // 优先节点列表：拖拽排序 = 自动选择的优先级
+            if (prefs.preferred.isNotEmpty)
+              ExpansionTile(
+                tilePadding: EdgeInsets.zero,
+                dense: true,
+                initiallyExpanded: false,
+                iconColor: kTextDim,
+                collapsedIconColor: kTextDim,
+                title: Text(
+                  L.f('优先顺序（{0}）', [prefs.preferred.length]),
+                  style: TextStyle(color: kText, fontSize: MphTextSize.body),
+                ),
+                children: [
+                  SizedBox(
+                    height: 120,
+                    child: ReorderableListView.builder(
+                      buildDefaultDragHandles: true,
+                      itemCount: prefs.preferred.length,
+                      onReorderItem: (oldIndex, newIndex) {
+                        final list = List<String>.from(prefs.preferred);
+                        final item = list.removeAt(oldIndex);
+                        list.insert(newIndex, item);
+                        widget.state.setPreferred(widget.inst.id, list);
+                      },
+                      itemBuilder: (context, index) {
+                        final name = prefs.preferred[index];
+                        return ListTile(
+                          key: ValueKey('pref:$name'),
+                          dense: true,
+                          visualDensity: VisualDensity.compact,
+                          leading: Text(
+                            '${index + 1}',
+                            style: TextStyle(color: kTextDim, fontSize: 11),
+                          ),
+                          title: Text(
+                            name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(color: kText, fontSize: 12),
+                          ),
+                          trailing: Icon(
+                            Icons.drag_handle_rounded,
+                            size: 14,
+                            color: kTextDim,
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            SizedBox(
+              height: 32,
+              child: MphSearchField(
+                hint: L.s('搜索节点 / 地区'),
+                onChanged: (value) => setState(() => _query = value.trim()),
+              ),
+            ),
+            const SizedBox(height: MphSpace.s6),
+            Expanded(
+              child: FutureBuilder<List<ProxyGroup>>(
+                future: _future,
+                builder: (context, snapshot) {
+                  if (snapshot.connectionState == ConnectionState.waiting) {
+                    return const Center(
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    );
+                  }
+                  if (snapshot.hasError) {
+                    return MphStateView(
+                      kind: MphStateKind.error,
+                      compact: true,
+                      title: L.s('读取节点失败'),
+                      message: '${snapshot.error}',
+                    );
+                  }
+                  final groups = snapshot.data ?? const <ProxyGroup>[];
+                  if (groups.isEmpty) {
+                    return MphStateView(
+                      kind: MphStateKind.empty,
+                      compact: true,
+                      title: L.s('没有可切换的代理组'),
+                      message: L.s('该实例可能是直连模式'),
+                    );
+                  }
+                  final query = _query.toLowerCase();
+                  return ListView.builder(
+                    itemCount: groups.length,
+                    itemBuilder: (context, index) {
+                      final group = groups[index];
+                      // 自动组（URLTest / Fallback / LoadBalance）不接受手动选节点：
+                      // 对它 PUT 时内核会「静默接受」——只改 AUTO.now，真正生效的
+                      // PROXY 不动，真机上就是「点了选好了、出口一点没变」。
+                      // 所以自动组只显示它现在挑了谁 + 一个「用自动」按钮。
+                      final autoGroup = group.isAuto;
+                      final nodes =
+                          (query.isEmpty
+                                  ? group.all
+                                  : group.all
+                                        .where(
+                                          (node) => node.toLowerCase().contains(
+                                            query,
+                                          ),
+                                        )
+                                        .toList(growable: false))
+                              .where(
+                                (node) => node == 'AUTO' || !isFakeRow(node),
+                              )
+                              .toList(growable: false);
+                      if (autoGroup) {
+                        final on = widget.state
+                            .prefsOf(widget.inst.id)
+                            .manualNode
+                            .isEmpty;
+                        return Container(
+                          margin: const EdgeInsets.only(bottom: 2),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: MphSpace.sm,
+                            vertical: 6,
+                          ),
+                          decoration: BoxDecoration(
+                            color: on ? kPanelSoft : Colors.transparent,
+                            borderRadius: BorderRadius.circular(MphRadius.sm),
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(
+                                on
+                                    ? Icons.radio_button_checked_rounded
+                                    : Icons.radio_button_unchecked_rounded,
+                                size: 15,
+                                color: on ? kGreen : kTextDim,
+                              ),
+                              const SizedBox(width: MphSpace.s6),
+                              Expanded(
+                                child: Text(
+                                  L.f('自动 · {0}（{1}，内核挑延迟最低）', [group.name, group.type]),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: kText,
+                                    fontSize: MphTextSize.body,
+                                  ),
+                                ),
+                              ),
+                              if (group.now.isNotEmpty)
+                                Flexible(
+                                  child: Text(
+                                    group.now,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      color: kGreen,
+                                      fontSize: MphTextSize.micro,
+                                    ),
+                                  ),
+                                ),
+                              const SizedBox(width: MphSpace.s6),
+                              TextButton(
+                                onPressed: on
+                                    ? null
+                                    : () async {
+                                        try {
+                                          await widget.state.setAutoMode(
+                                            widget.inst.id,
+                                          );
+                                          if (mounted) {
+                                            setState(() {
+                                              _future = widget.state.proxies(
+                                                widget.inst.id,
+                                              );
+                                            });
+                                          }
+                                        } catch (err) {
+                                          if (mounted) {
+                                            toast(
+                                              this.context,
+                                              friendlyError(err),
+                                              error: true,
+                                            );
+                                          }
+                                        }
+                                      },
+                                style: TextButton.styleFrom(
+                                  minimumSize: const Size(0, 26),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                  ),
+                                  tapTargetSize:
+                                      MaterialTapTargetSize.shrinkWrap,
+                                ),
+                                child: Text(
+                                  on ? L.s('使用中') : L.s('用自动'),
+                                  style: TextStyle(fontSize: MphTextSize.micro),
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      }
+                      if (nodes.isEmpty) return const SizedBox.shrink();
+                      return ExpansionTile(
+                        // 搜索时强制重建：否则「搜了地区却还是收起的」，
+                        // 用户以为搜不到节点（真机复测踩到过）
+                        key: ValueKey('grp:${group.name}:${query.isNotEmpty}'),
+                        tilePadding: EdgeInsets.zero,
+                        childrenPadding: const EdgeInsets.only(
+                          bottom: MphSpace.s6,
+                        ),
+                        iconColor: kTextDim,
+                        collapsedIconColor: kTextDim,
+                        // 打开对话框就是来选节点的：选择器组默认展开；
+                        // AUTO 那行已经在上面单独显示，不受影响
+                        initiallyExpanded: index <= 1 || query.isNotEmpty,
+                        title: Row(
+                          children: [
+                            Text(
+                              group.name,
+                              style: TextStyle(
+                                color: kText,
+                                fontSize: MphTextSize.body,
+                              ),
+                            ),
+                            const SizedBox(width: MphSpace.s6),
+                            Text(
+                              group.type,
+                              style: TextStyle(
+                                color: kTextDim,
+                                fontSize: MphTextSize.micro,
+                              ),
+                            ),
+                            const SizedBox(width: MphSpace.s6),
+                            Expanded(
+                              child: Text(
+                                group.now,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: kGreen,
+                                  fontSize: MphTextSize.micro,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        children: [
+                          for (final node in nodes)
+                            InkWell(
+                              onTap: () => _pick(group, node),
+                              // 圆角与条目一致、悬停色与选中底色同色系：
+                              // 以前 InkWell 是直角整行 hover + 条目圆角选中底，
+                              // 鼠标一进就出现「一块直角 + 一块圆角」的双底色。
+                              borderRadius: BorderRadius.circular(MphRadius.sm),
+                              hoverColor: node == group.now
+                                  ? kHoverStrong
+                                  : kHover,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: MphSpace.sm,
+                                  vertical: 6,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: node == group.now
+                                      ? kPanelSoft
+                                      : Colors.transparent,
+                                  borderRadius: BorderRadius.circular(
+                                    MphRadius.sm,
+                                  ),
+                                ),
+                                child: Row(
+                                  children: [
+                                    Icon(
+                                      node == group.now
+                                          ? Icons.radio_button_checked_rounded
+                                          : Icons
+                                                .radio_button_unchecked_rounded,
+                                      size: 15,
+                                      color: node == group.now
+                                          ? kGreen
+                                          : kTextDim,
+                                    ),
+                                    const SizedBox(width: MphSpace.s6),
+                                    Expanded(
+                                      child: Text(
+                                        node == 'AUTO' ? L.s('自动选择（组内挑延迟最低）') : node,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          color: kText,
+                                          fontSize: MphTextSize.body,
+                                        ),
+                                      ),
+                                    ),
+                                    // 中转入口（FRONT 一类）：能出网，但落地地区由对端决定。
+                                    // 不标出来的话，用户会以为「选了它却出口别处」是 bug。
+                                    if (node != 'AUTO' && isRelayNode(node))
+                                      Tooltip(
+                                        message:
+                                            L.s('中转入口：能出网，但落地地区由对端决定，出口地区不会跟名字一致'),
+                                        child: Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 4,
+                                            vertical: 1,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: kWarn.withValues(
+                                              alpha: 0.16,
+                                            ),
+                                            borderRadius: BorderRadius.circular(
+                                              MphRadius.tag,
+                                            ),
+                                          ),
+                                          child: Text(
+                                            L.s('中转'),
+                                            style: TextStyle(
+                                              color: kWarn,
+                                              fontSize: MphTextSize.micro,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    // 单节点测速结果：颜色点 + 毫秒；超时/未测分开显示
+                                    if (_measuring.contains(node))
+                                      const SizedBox(
+                                        width: 12,
+                                        height: 12,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 1.6,
+                                        ),
+                                      )
+                                    else
+                                      _DelayChip(ms: delays[node]),
+                                    if (node != 'AUTO') ...[
+                                      const SizedBox(width: 2),
+                                      _NodeFlagBtn(
+                                        icon: Icons.push_pin_rounded,
+                                        tip: prefs.pinnedNode == node
+                                            ? L.s('取消钉住')
+                                            : L.s('钉住这个节点（自动切换不动它）'),
+                                        active: prefs.pinnedNode == node,
+                                        onTap: () => widget.state.pinNode(
+                                          widget.inst.id,
+                                          node,
+                                        ),
+                                      ),
+                                      _NodeFlagBtn(
+                                        icon: Icons.star_rounded,
+                                        tip: prefs.isStarred(node)
+                                            ? L.s('取消星标')
+                                            : L.s('星标（评分加权）'),
+                                        active: prefs.isStarred(node),
+                                        onTap: () => widget.state.toggleStar(
+                                          widget.inst.id,
+                                          node,
+                                        ),
+                                      ),
+                                      _NodeFlagBtn(
+                                        icon: Icons.block_rounded,
+                                        tip: prefs.isBlocked(node)
+                                            ? L.s('取消拉黑')
+                                            : L.s('拉黑（永不自动选）'),
+                                        active: prefs.isBlocked(node),
+                                        danger: true,
+                                        onTap: () => widget.state.toggleBlock(
+                                          widget.inst.id,
+                                          node,
+                                        ),
+                                      ),
+                                    ],
+                                    const SizedBox(width: MphSpace.s6),
+                                    // 单个测速按钮：只影响这一行，不会整组失败
+                                    SizedBox(
+                                      width: 26,
+                                      height: 26,
+                                      child: IconButton(
+                                        tooltip: L.s('测这个节点'),
+                                        padding: EdgeInsets.zero,
+                                        iconSize: 14,
+                                        onPressed: () => _measure(node),
+                                        icon: Icon(
+                                          Icons.bolt_rounded,
+                                          size: 14,
+                                          color: _measuring.contains(node)
+                                              ? kTextFaint
+                                              : kAccent,
+                                        ),
+                                      ),
+                                    ),
+                                    if (_switching == '${group.name}/$node')
+                                      const Padding(
+                                        padding: EdgeInsets.only(left: 4),
+                                        child: SizedBox(
+                                          width: 12,
+                                          height: 12,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 1.6,
+                                          ),
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                        ],
+                      );
+                    },
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () =>
+              setState(() => _future = widget.state.proxies(widget.inst.id)),
+          child: Text(L.s('刷新')),
+        ),
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(L.s('关闭')),
+        ),
+      ],
+    );
+  }
+}
+
+// ---------------------------------------------------------------- 日志
+
+Future<void> showLogsDialog(
+  BuildContext context,
+  AppState state,
+  Instance inst,
+) async {
+  await showDialog<void>(
+    context: context,
+    builder: (ctx) => _LogsDialog(state: state, inst: inst),
+  );
+}
+
+class _LogsDialog extends StatefulWidget {
+  const _LogsDialog({required this.state, required this.inst});
+
+  final AppState state;
+  final Instance inst;
+
+  @override
+  State<_LogsDialog> createState() => _LogsDialogState();
+}
+
+class _LogsDialogState extends State<_LogsDialog> {
+  Timer? _timer;
+  final ScrollController _scroll = ScrollController();
+  String _text = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _refresh();
+    _timer = Timer.periodic(const Duration(seconds: 2), (_) => _refresh());
+  }
+
+  void _refresh() {
+    final text = widget.state.readLogs(widget.inst.id, maxLines: 300);
+    if (!mounted) return;
+    setState(() => _text = text.isEmpty ? L.s('（暂无日志，启动实例后会写在这里）') : text);
+    if (_scroll.hasClients) {
+      _scroll.jumpTo(_scroll.position.maxScrollExtent);
+    }
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(
+        L.f('{0} · 内核日志', [widget.inst.name]),
+        style: TextStyle(color: kText, fontSize: 16),
+      ),
+      content: SizedBox(
+        width: 680,
+        height: 420,
+        child: Container(
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+            color: kLogBg,
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: SingleChildScrollView(
+            controller: _scroll,
+            child: SelectableText(
+              _text,
+              style: TextStyle(
+                color: kLogText,
+                fontSize: 11.5,
+                fontFamily: MphFont.mono,
+                fontFamilyFallback: MphFont.monoFallback,
+                height: 1.5,
+              ),
+            ),
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () {
+            final path = p.join(
+              widget.state.store.instancesDir,
+              widget.inst.id,
+            );
+            Process.run('explorer.exe', [path]);
+          },
+          child: Text(L.s('打开目录')),
+        ),
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(L.s('关闭')),
+        ),
+      ],
+    );
+  }
+}
+
+// ---------------------------------------------------------------- 设置
+
+Future<void> showConnectionsDialog(
+  BuildContext context,
+  AppState state,
+  Instance inst,
+) async {
+  await showDialog<void>(
+    context: context,
+    builder: (ctx) => _ConnectionsDialog(state: state, inst: inst),
+  );
+}
+
+class _ConnectionsDialog extends StatefulWidget {
+  const _ConnectionsDialog({required this.state, required this.inst});
+
+  final AppState state;
+  final Instance inst;
+
+  @override
+  State<_ConnectionsDialog> createState() => _ConnectionsDialogState();
+}
+
+class _ConnectionsDialogState extends State<_ConnectionsDialog> {
+  Future<void> _kill(ConnEntry entry) =>
+      widget.state.disconnect(entry.instanceId, entry.row.id);
+
+  Future<void> _killAll() => widget.state.disconnect(widget.inst.id, null);
+
+  List<ConnEntry> _rows() => [
+    for (final row in widget.state.runtimeOf(widget.inst.id).connRows)
+      (instanceId: widget.inst.id, row: row),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Row(
+        children: [
+          Text(
+            L.f('{0} · 请求监控', [widget.inst.name]),
+            style: TextStyle(color: kText, fontSize: 16),
+          ),
+          const SizedBox(width: MphSpace.sm),
+          Text(
+            '127.0.0.1:${widget.inst.port}',
+            style: TextStyle(color: kTextFaint, fontSize: MphTextSize.micro),
+          ),
+        ],
+      ),
+      content: SizedBox(
+        width: 940,
+        height: 540,
+        child: MphConnTable(
+          rows: _rows,
+          autoRefresh: true,
+          onKill: _kill,
+          onKillAll: _killAll,
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(L.s('关闭')),
+        ),
+      ],
+    );
+  }
+}
+
+// ---------------------------------------------------------------- 订阅
+
+Future<void> showLicenseDialog(BuildContext context, AppState state) async {
+  final exeDir = File(Platform.resolvedExecutable).parent.path;
+  final licensePath = '$exeDir\\LICENSE';
+  final noticePath = '$exeDir\\NOTICE.md';
+  await showDialog<void>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text(L.s('关于与开源许可'), style: TextStyle(color: kText, fontSize: 16)),
+      content: SizedBox(
+        width: 560,
+        child: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'EgressNest',
+                style: TextStyle(color: kText, fontSize: 13),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                L.s('Copyright (C) 2026 EgressNest contributors\n本程序以 GNU General Public License v3.0 发布，不提供任何担保（GPL-3.0 第 15、16 条）。\n可自由使用、修改、再分发；再分发时须同样以 GPL-3.0 提供源码，并保留 LICENSE 与 NOTICE.md。'),
+                style: TextStyle(color: kTextDim, fontSize: 11, height: 1.7),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                L.f('内置代理内核：mihomo {0}', [state.kernelVersion]),
+                style: TextStyle(color: kText, fontSize: 12),
+              ),
+              Text(
+                L.s('mihomo 以 GPL-3.0 发布（其二进制另链接少量 MPL-2.0 模块），本程序随包分发的是上游未修改的官方二进制。\n源码：https://github.com/MetaCubeX/mihomo（v1.19.36）'),
+                style: TextStyle(color: kTextDim, fontSize: 11, height: 1.7),
+              ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () {
+            if (File(licensePath).existsSync()) {
+              Process.run('notepad.exe', [licensePath]);
+            } else {
+              toast(ctx, L.s('安装目录下没有 LICENSE'));
+            }
+          },
+          child: Text(L.s('打开 LICENSE')),
+        ),
+        TextButton(
+          onPressed: () {
+            if (File(noticePath).existsSync()) {
+              Process.run('notepad.exe', [noticePath]);
+            } else {
+              toast(ctx, L.s('安装目录下没有 NOTICE.md'));
+            }
+          },
+          child: Text(L.s('第三方声明')),
+        ),
+        TextButton(
+          onPressed: () => Navigator.pop(ctx),
+          child: Text(L.s('关闭')),
+        ),
+      ],
+    ),
+  );
+}
+
+// ---------------------------------------------------------------- 测速
+
+/// 节点行上的小旗标按钮（钉住/星标/拉黑）：命中时用彩色图标，未命中用淡色
+class _NodeFlagBtn extends StatelessWidget {
+  const _NodeFlagBtn({
+    required this.icon,
+    required this.tip,
+    required this.active,
+    required this.onTap,
+    this.danger = false,
+  });
+
+  final IconData icon;
+  final String tip;
+  final bool active;
+  final bool danger;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = active ? (danger ? kRed : kAccent) : kTextFaint;
+    return SizedBox(
+      width: 22,
+      height: 22,
+      child: IconButton(
+        tooltip: tip,
+        padding: EdgeInsets.zero,
+        iconSize: 13,
+        onPressed: onTap,
+        icon: Icon(icon, size: 13, color: color),
+      ),
+    );
+  }
+}
+
+/// 三种状态分开显示，避免「没测」被当成「很快」。
+class _DelayChip extends StatelessWidget {
+  const _DelayChip({this.ms});
+
+  final int? ms;
+
+  @override
+  Widget build(BuildContext context) {
+    final value = ms;
+    if (value == null) {
+      return Text(
+        L.s('未测'),
+        style: TextStyle(color: kTextFaint, fontSize: MphTextSize.micro),
+      );
+    }
+    if (value == -2) {
+      // 延迟接口没给数，但经端口实测能出网（个别节点就这样），别误报成超时
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 6,
+            height: 6,
+            decoration: BoxDecoration(color: kGreen, shape: BoxShape.circle),
+          ),
+          const SizedBox(width: 3),
+          Text(
+            L.s('通'),
+            style: TextStyle(color: kGreen, fontSize: MphTextSize.micro),
+          ),
+        ],
+      );
+    }
+    if (value < 0) {
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 6,
+            height: 6,
+            decoration: BoxDecoration(color: kRed, shape: BoxShape.circle),
+          ),
+          const SizedBox(width: 3),
+          Text(
+            L.s('超时'),
+            style: TextStyle(color: kRed, fontSize: MphTextSize.micro),
+          ),
+        ],
+      );
+    }
+    final color = value < 200 ? kGreen : (value < 500 ? kAccent : kRed);
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 6,
+          height: 6,
+          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+        ),
+        const SizedBox(width: 3),
+        MphNum.text(
+          '${value}ms',
+          size: MphTextSize.micro,
+          weight: FontWeight.w600,
+          color: color,
+        ),
+      ],
+    );
+  }
+}
