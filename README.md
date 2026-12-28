@@ -13,7 +13,7 @@
 
 ![多端口使用示例：MuseIsle 多账号各绑一个本地端口，右侧 EgressNest 多实例固定出口](docs/images/museisle-multi-port.png)
 
-> EgressNest 是为 **MuseIsle 这类有多端口代理需求的软件**而开发的：
+> EgressNest 是为 **[MuseIsle](https://github.com/Yu-jq/museisle) 这类有多端口代理需求的软件**而开发的：
 > 这类软件同时跑多个账号 / 多个实例，每个账号需要自己独立、稳定的出口 IP，
 > 不能共用一个代理口、更不能串出口。
 >
@@ -35,7 +35,7 @@
 
 EgressNest 把这件事做成一等公民：
 
-- **多实例模式**：每个实例 = 一个独立 mihomo 内核进程 + 一个本地端口 + 一套节点选择。
+- **多实例模式**：每个实例 = 一个独立 [mihomo](https://github.com/MetaCubeX/mihomo) 内核进程 + 一个本地端口 + 一套节点选择。
   香港口、日本口、新加坡口……同时运行，互不干扰，出口逐口实测显示。
 - **单端口模式**：一个内核、一个端口（默认 `27890`），订阅整包切换
   （节点 + 策略组 + 规则 + rule-providers + DNS 一起换），日常上网配置最少。
