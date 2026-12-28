@@ -139,8 +139,19 @@ Future<File> downloadSetup(
   final out = File('${folder.path}${Platform.pathSeparator}$fileName');
   final part = File('${out.path}.part');
   Object? lastError;
-  final attempts = <int?>[null, ...proxyPorts];
-  for (final port in attempts) {
+  // 直连 github.com 在国内经常 56/连接重置（实测笔记本上就是），所以除本机端口外
+  // 再把两个公共镜像也排进候选：它们只是把同一个 release 资产转发一遍，
+  // 字节数与 MZ 头都照样校验，不信任任何「看起来像」的响应。
+  const mirrors = <String>[
+    'https://ghproxy.net/',
+    'https://gh-proxy.com/',
+  ];
+  final candidates = <(String url, int? port)>[
+    (url, null),
+    for (final port in proxyPorts) (url, port),
+    for (final m in mirrors) ('$m$url', null),
+  ];
+  for (final (target, port) in candidates) {
     HttpClient? client;
     IOSink? sink;
     try {
@@ -151,7 +162,7 @@ Future<File> downloadSetup(
       if (port != null) {
         client.findProxy = (uri) => 'PROXY 127.0.0.1:$port';
       }
-      final req = await client.getUrl(Uri.parse(url));
+      final req = await client.getUrl(Uri.parse(target));
       req.headers.set('User-Agent', 'EgressNest-updater');
       final res = await req.close().timeout(const Duration(seconds: 20));
       if (res.statusCode != 200) throw 'HTTP ${res.statusCode}';
