@@ -69,3 +69,7 @@ core.log
 # Editor / OS
 .vscode/
 Thumbs.db
+
+test/
+# 公开仓不带测试源码（本地保留，flutter test 照旧可用）
+
