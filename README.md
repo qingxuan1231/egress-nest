@@ -5,6 +5,10 @@
 <h1 align="center">EgressNest</h1>
 
 <p align="center">
+  简体中文 · <a href="README.en.md">English</a>
+</p>
+
+<p align="center">
   为多账号 / 多实例软件而生的多端口代理工作台：一个订阅，多个本地端口，每个端口一个固定出口。<br>
   Flutter · Windows 优先（Android / macOS / Linux 工程骨架已生成，未逐一验证）
 </p>
