@@ -5,12 +5,16 @@ Future<void> showInstanceDialog(
   AppState state, {
   Instance? instance,
 }) async {
+  // 端口预填：第一个档案用兼容口 7897（Moltskin 那类本机代理工具能直接扫到），
+  // 被别的程序占着就顺延到 17890 起；之后的档案一律从 17890 往后排。
+  final pick = instance == null
+      ? await state.pickInstancePort()
+      : (port: instance.port, note: '');
+  if (!context.mounted) return;
   final nameCtl = TextEditingController(text: instance?.name ?? '');
-  final portCtl = TextEditingController(
-    text: '${instance?.port ?? _suggestPort(state, 17890)}',
-  );
+  final portCtl = TextEditingController(text: '${pick.port}');
   final ctrlCtl = TextEditingController(
-    text: '${instance?.ctrlPort ?? (_suggestPort(state, 17890) + 1000)}',
+    text: '${instance?.ctrlPort ?? (pick.port + 1000)}',
   );
   final subCtl = TextEditingController(text: instance?.subscription ?? '');
   final noteCtl = TextEditingController(text: instance?.note ?? '');
@@ -118,6 +122,17 @@ Future<void> showInstanceDialog(
                           ),
                         ],
                       ),
+                      if (pick.note.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(top: MphSpace.s6),
+                          child: Text(
+                            pick.note,
+                            style: TextStyle(
+                              color: kTextDim,
+                              fontSize: MphTextSize.caption,
+                            ),
+                          ),
+                        ),
                       const SizedBox(height: MphSpace.s10),
                       Text(
                         L.s('节点池（多条订阅只解析一次，各端口共用）'),
@@ -883,18 +898,6 @@ Future<String?> _pickPoolNode(
   ).whenComplete(queryCtl.dispose);
 }
 
-int _suggestPort(AppState state, int start) {
-  final used = <int>{};
-  for (final inst in state.store.instances) {
-    used.add(inst.port);
-    used.add(inst.ctrlPort);
-  }
-  var port = start;
-  while (used.contains(port) || used.contains(port + 1000)) {
-    port++;
-  }
-  return port;
-}
 
 Future<void> showNodesDialog(
   BuildContext context,

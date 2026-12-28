@@ -22,6 +22,14 @@ const int kDefaultSinglePort = 27890;
 /// 旧版本的默认单口端口：只用来识别「用户从没改过默认」的老配置并迁移
 const int kLegacyDefaultSinglePort = 7890;
 
+/// 兼容口：Moltskin / 其它本机代理探测工具只扫一批常见端口（7897/7890/1080…），
+/// 所以**多实例的第一个端口**默认用 7897（用户 2026-12-29 定版）。
+/// 新增端口一律从 [kMultiPortStart] 往后排，不再占用这个位置。
+const int kCompatPort = 7897;
+
+/// 多实例端口段起点：除兼容口外的端口都从这里往上找空闲口。
+const int kMultiPortStart = 17890;
+
 /// 测速默认目标：先给一个实测最容易被节点放行的大文件站，
 /// 其余备用地址在测速页可增删，也可以自己填任意地址。
 const List<String> kDefaultSpeedTargets = [
@@ -773,8 +781,8 @@ class AppStore {
   }
 
   /// 推荐一个空闲端口：从 [from] 起往上找，跳过实例表里已用的
-  Future<int> suggestFreePort({int from = 17890, String? ignoreId}) async {
-    var candidate = from < 1024 ? 17890 : from;
+  Future<int> suggestFreePort({int from = kMultiPortStart, String? ignoreId}) async {
+    var candidate = from < 1024 ? kMultiPortStart : from;
     for (var i = 0; i < 400; i++) {
       final used = instances.any(
         (inst) =>
@@ -785,7 +793,7 @@ class AppStore {
         return candidate;
       }
       candidate += 1;
-      if (candidate > 65535) candidate = 17890 + i;
+      if (candidate > 65535) candidate = kMultiPortStart + i;
     }
     return from;
   }
@@ -800,7 +808,11 @@ class AppStore {
     if (basic != null) return basic;
     if (port == ctrlPort) return '代理端口与控制端口不能相同';
     if (!await portFree(port, ignoreId: ignoreId)) {
-      final free = await suggestFreePort(from: port + 1, ignoreId: ignoreId);
+      // 兼容口被占时不要建议 7898——多实例往后排从 kMultiPortStart 起
+      final free = await suggestFreePort(
+        from: port == kCompatPort ? kMultiPortStart : port + 1,
+        ignoreId: ignoreId,
+      );
       return '端口 $port 已被其它程序占用（常见是 Clash Verge / 旧内核），建议改用 $free';
     }
     if (!await portFree(ctrlPort, ignoreId: ignoreId)) {

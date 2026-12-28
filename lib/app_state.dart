@@ -156,6 +156,9 @@ class AppState extends ChangeNotifier {
   /// PAC 端口被占后换口的说明（空 = 没换），界面照实提示
   String pacPortNote = '';
 
+  /// 兼容口（7897）迁移说明（空 = 没动过），界面照实提示
+  String compatPortNote = '';
+
   /// 单口默认端口迁移说明（空 = 没迁移）
   String get singlePortNote => store.singlePortMigrated
       ? L.f(
@@ -697,6 +700,8 @@ class AppState extends ChangeNotifier {
     L.lang = store.language;
     // 上一轮被强杀留下的内核会占着端口：先清掉，否则用户点启动只会看到「端口被占用」
     await _reapOrphanKernels();
+    // 兼容口：多实例第一个端口挪到 7897（只动老版本自动分配的 17890，用户手改过的不动）
+    await migrateCompatPort();
     await refreshKernel();
     // 解析订阅、建共享节点池（失败不影响启动，只是池子为空）
     try {
@@ -1859,6 +1864,51 @@ class AppState extends ChangeNotifier {
     ).map((b) => b.toRadixString(16).padLeft(2, '0')).join();
   }
 
+  /// 兼容口：多实例的**第一个端口**用 7897，新端口从 kMultiPortStart 往后排。
+  /// 只迁移「从来没手改过」的老默认端口（17890）：用户自己填过的端口一律不动。
+  /// 7897 已被别的程序占着就顺延（继续用原端口），绝不抢。
+  Future<void> migrateCompatPort() async {
+    if (store.instances.isEmpty) return;
+    if (store.instances.any((i) => i.port == kCompatPort)) return;
+    final first = store.orderedInstances.first;
+    if (first.port != kMultiPortStart) return;
+    if (!await store.portFree(kCompatPort)) {
+      compatPortNote = L.f(
+        '兼容口 {0} 已被其它程序占用，已顺延：第一个端口继续用 {1}，新增端口从 {2} 往后排',
+        [kCompatPort, first.port, kMultiPortStart],
+      );
+      _egressLog(compatPortNote);
+      return;
+    }
+    final old = first.port;
+    first.port = kCompatPort;
+    await store.save();
+    compatPortNote = L.f(
+      '第一个端口已从 {0} 换到兼容口 {1}：Moltskin 等本机代理工具能直接扫到这个口（新增端口从 {2} 往后排，不占这个位置）',
+      [old, kCompatPort, kMultiPortStart],
+    );
+    _egressLog(compatPortNote);
+  }
+
+  /// 新建端口档案时预填的端口：第一个档案用兼容口 7897（被占则顺延到 17890 起），
+  /// 之后的档案一律从 17890 往后排，不再碰 7897。
+  Future<({int port, String note})> pickInstancePort() async {
+    if (store.instances.isEmpty) {
+      if (await store.portFree(kCompatPort)) {
+        return (port: kCompatPort, note: '');
+      }
+      final free = await store.suggestFreePort(from: kMultiPortStart);
+      return (
+        port: free,
+        note: L.f('兼容口 {0} 已被其它程序占用，已顺延到 {1}', [
+          kCompatPort,
+          free,
+        ]),
+      );
+    }
+    return (port: await store.suggestFreePort(from: kMultiPortStart), note: '');
+  }
+
   Future<Instance> createInstance({
     required String name,
     required int port,
@@ -2583,6 +2633,19 @@ class AppState extends ChangeNotifier {
   /// 用户点启动只会看到「端口已被其它程序占用」，而占用者其实是自己的残留。
   /// 这里在还没有任何内核时先清干净；只认命令行里带本工具 data\instances 子目录的 mihomo，
   /// 不按进程名乱杀（不会碰到 Clash Verge 的 verge-mihomo）。
+  /// Windows PowerShell 的绝对路径。
+  ///
+  /// release 版进程的 PATH 里常常没有 System32\WindowsPowerShell，直接
+  /// `Process.run('powershell')` 会抛「找不到命令」再被 catch 吞掉，孤儿内核就永远
+  /// 清不掉（真机 2026-12-29：升级到 0.5.12 后 17890 一直被上一轮内核占着，
+  /// 新端口只能从 17898 起排）。
+  String get _psExePath {
+    final root = Platform.environment['SystemRoot'] ?? r'C:\Windows';
+    final abs =
+        '$root\\System32\\WindowsPowerShell\\v1.0\\powershell.exe';
+    return File(abs).existsSync() ? abs : 'powershell';
+  }
+
   Future<int> _reapOrphanKernels() async {
     if (!Platform.isWindows) return 0;
     const script = r'''
@@ -2596,7 +2659,7 @@ Get-CimInstance Win32_Process -Filter "Name='mihomo.exe'" -ErrorAction SilentlyC
 $killed
 ''';
     try {
-      final out = await Process.run('powershell', [
+      final out = await Process.run(_psExePath, [
         '-NoProfile',
         '-NonInteractive',
         '-Command',
@@ -2623,7 +2686,7 @@ if (\$p.CommandLine -like '*instances*$instId*') {
 } else { 'OTHER' }
 ''';
     try {
-      final out = await Process.run('powershell', [
+      final out = await Process.run(_psExePath, [
         '-NoProfile',
         '-NonInteractive',
         '-Command',
@@ -5910,3 +5973,4 @@ class PortRetestState {
   bool get running => status == 'queued' || status == 'probing';
   bool get failed => status == 'fail';
 }
+

@@ -54,10 +54,13 @@ class _HomePageState extends State<HomePage> {
       });
     }
     // 启动时就该让用户知道的事（只提示一次，别静默换了端口不说）：
-    // ① 老配置的默认端口从 7890 迁到新口；② PAC 端口被占后换了口。
+    // ① 老配置的默认端口从 7890 迁到新口；② PAC 端口被占后换了口；
+    // ③ 多实例第一个端口挪到兼容口 7897（或被占后顺延）。
     final notice = state.singlePortNote.isNotEmpty
         ? state.singlePortNote
-        : state.pacPortNote;
+        : (state.pacPortNote.isNotEmpty
+              ? state.pacPortNote
+              : state.compatPortNote);
     if (notice.isNotEmpty) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) toast(context, notice);
