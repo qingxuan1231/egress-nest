@@ -6,6 +6,10 @@ library;
 
 /// 简中 → 英文
 const Map<String, String> kL10nEn = {
+  "下载到本地": "Download to this PC",
+  "立即安装（会先退出本程序）": "Install now (quits this app first)",
+  "打开所在文件夹": "Show in folder",
+  "已下载到本地，可以直接安装：": "Downloaded to this PC — install it directly:",
   "支持的系统": "Supported systems",
   "Windows 10 1809 及以上 / Windows 11，仅 x64；不支持 32 位、ARM64、Windows 7 / 8": "Windows 10 1809+ / Windows 11, x64 only; 32-bit, ARM64, Windows 7 / 8 are not supported",
   "还没有可用的本地副本，先在订阅页点一次「更新」": "No local copy yet — click Update on the Subscriptions page",
@@ -607,6 +611,10 @@ const Map<String, String> kL10nEn = {
 
 /// 简中 → 繁中（只记和简中不同的）
 const Map<String, String> kL10nHant = {
+  "下载到本地": "下載到本機",
+  "立即安装（会先退出本程序）": "立即安裝（會先退出本程式）",
+  "打开所在文件夹": "開啟所在資料夾",
+  "已下载到本地，可以直接安装：": "已下載到本機，可直接安裝：",
   "支持的系统": "支援的系統",
   "Windows 10 1809 及以上 / Windows 11，仅 x64；不支持 32 位、ARM64、Windows 7 / 8": "Windows 10 1809 以上 / Windows 11，僅 x64；不支援 32 位元、ARM64、Windows 7 / 8",
   "还没有可用的本地副本，先在订阅页点一次「更新」": "還沒有可用的本地副本，先在訂閱頁點一次「更新」",
@@ -1228,6 +1236,12 @@ const Map<String, String> kL10nHant = {
 };
 /// 简中模板（带 {0} 占位）→ 英文
 const Map<String, String> kL10nEnTpl = {
+  "正在下载：{0} / {1} MB": "Downloading: {0} / {1} MB",
+  "正在下载：{0} MB": "Downloading: {0} MB",
+  "下载失败：{0}": "Download failed: {0}",
+  "启动安装包失败：{0}": "Cannot start the installer: {0}",
+  "有新版本 {0}：可以直接下载到本地，装完覆盖安装即可（配置与订阅沿用）。": "New version {0}: download it here and install over the current one — settings and subscriptions carry over.",
+  "有新版本 {0}：这个发版没有可下载的安装包，只能去发版页。": "New version {0}: this release has no downloadable installer — open the release page instead.",
   "系统强调色 {0}": "System accent {0}",
   "原规则 · 出口不固定{0}": "Original rules · exit not fixed{0}",
   "更新于 {0}（旧）": "Updated {0} (stale)",
@@ -1355,6 +1369,12 @@ const Map<String, String> kL10nEnTpl = {
 
 /// 简中模板（带 {0} 占位）→ 繁中
 const Map<String, String> kL10nHantTpl = {
+  "正在下载：{0} / {1} MB": "正在下載：{0} / {1} MB",
+  "正在下载：{0} MB": "正在下載：{0} MB",
+  "下载失败：{0}": "下載失敗：{0}",
+  "启动安装包失败：{0}": "啟動安裝包失敗：{0}",
+  "有新版本 {0}：可以直接下载到本地，装完覆盖安装即可（配置与订阅沿用）。": "有新版本 {0}：可直接下載到本機，裝完覆蓋安裝即可（設定與訂閱沿用）。",
+  "有新版本 {0}：这个发版没有可下载的安装包，只能去发版页。": "有新版本 {0}：這個發版沒有可下載的安裝包，只能去發版頁。",
   "系统强调色 {0}": "系統強調色 {0}",
   "原规则 · 出口不固定{0}": "原規則 · 出口不固定{0}",
   "更新于 {0}（旧）": "更新於 {0}（舊）",

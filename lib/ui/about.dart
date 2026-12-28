@@ -29,7 +29,7 @@ class _AboutPage extends StatelessWidget {
       : 'v$kBuildVersion+$kBuildNumber';
 
   /// 检查本应用自己的新版本：直连不行就借用正在跑的本机端口重试一次。
-  /// 只做提示，不自动下载、不自动安装。
+  /// 用户 2026-12-29：查到新版本要能**直接下载到本地**，不再只给一个发版页链接。
   Future<void> _checkUpdate(BuildContext context) async {
     final ports = state.alivePorts.toList()..sort();
     AppRelease? rel;
@@ -42,7 +42,13 @@ class _AboutPage extends StatelessWidget {
         L.f('当前版本：{0}', [_versionText]),
         L.f('最新版本：{0}', [rel.tag]),
         if (newer)
-          L.f('有新版本 {0}：可以去发版页下载安装包，覆盖安装即可（配置与订阅沿用）。', [rel.tag])
+          rel.setupUrl == null
+              ? L.f('有新版本 {0}：这个发版没有可下载的安装包，只能去发版页。', [
+                  rel.tag,
+                ])
+              : L.f('有新版本 {0}：可以直接下载到本地，装完覆盖安装即可（配置与订阅沿用）。', [
+                  rel.tag,
+                ])
         else
           L.s('已经是最新版本。'),
         L.s('版本来自本仓库的 GitHub Releases，只作提示。'),
@@ -54,47 +60,15 @@ class _AboutPage extends StatelessWidget {
       ];
     }
     if (!context.mounted) return;
-    final open = await showDialog<bool>(
+    await showDialog<void>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(L.s('检查更新')),
-        content: SizedBox(
-          width: 560,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              for (final line in lines)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: MphSpace.xs),
-                  child: SelectableText(
-                    line,
-                    style: TextStyle(
-                      color: newer ? kGreen : kTextDim,
-                      fontSize: MphTextSize.micro,
-                      height: 1.6,
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: Text(L.s('关闭')),
-          ),
-          if (rel != null && rel.pageUrl.isNotEmpty)
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: Text(L.s('打开发版页')),
-            ),
-        ],
+      builder: (ctx) => _UpdateDialog(
+        state: state,
+        rel: rel,
+        newer: newer,
+        lines: lines,
       ),
     );
-    if (open == true && rel != null) {
-      await _openUrl(rel.pageUrl);
-    }
   }
 
   /// 用系统默认浏览器打开链接（rundll32 注册的 URL 协议处理，不依赖额外插件）
@@ -292,6 +266,226 @@ class _AboutPage extends StatelessWidget {
 }
 
 /// 应用版本号由 build_info.dart 在构建时写入（见 tool/stamp_build.ps1）
+
+/// 「检查更新」对话框：查到新版本就能直接下载安装包到本地，再就地安装。
+///
+/// 为什么单独做成 StatefulWidget：下载有进度、有「已保存路径」、有失败原因，
+/// 这些都要就地重画；一次性 AlertDialog 只能给一段静态文字。
+class _UpdateDialog extends StatefulWidget {
+  const _UpdateDialog({
+    required this.state,
+    required this.rel,
+    required this.newer,
+    required this.lines,
+  });
+
+  final AppState state;
+  final AppRelease? rel;
+  final bool newer;
+  final List<String> lines;
+
+  @override
+  State<_UpdateDialog> createState() => _UpdateDialogState();
+}
+
+class _UpdateDialogState extends State<_UpdateDialog> {
+  bool _busy = false;
+  int _got = 0;
+  int _total = -1;
+  String _saved = '';
+  String _fail = '';
+
+  /// 下载目录：优先系统「下载」目录，找不到就落到本应用数据目录的 update 子目录。
+  /// 只写文件，不建快捷方式、不碰注册表。
+  String get _dir {
+    final home = Platform.environment['USERPROFILE'] ?? '';
+    if (home.isNotEmpty) {
+      final d = Directory('$home\\Downloads');
+      if (d.existsSync()) return d.path;
+    }
+    return p.join(widget.state.store.dataDir, 'update');
+  }
+
+  static String _mb(int bytes) =>
+      (bytes / (1024 * 1024)).toStringAsFixed(1);
+
+  Future<void> _download() async {
+    final rel = widget.rel;
+    if (rel == null) return;
+    setState(() {
+      _busy = true;
+      _fail = '';
+      _saved = '';
+      _got = 0;
+      _total = -1;
+    });
+    try {
+      final ports = widget.state.alivePorts.toList()..sort();
+      final file = await downloadSetup(
+        rel,
+        dir: _dir,
+        proxyPorts: ports.take(3).toList(),
+        onProgress: (got, total) {
+          if (!mounted) return;
+          setState(() {
+            _got = got;
+            _total = total;
+          });
+        },
+      );
+      if (!mounted) return;
+      setState(() {
+        _saved = file.path;
+        _busy = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _fail = '$e';
+        _busy = false;
+      });
+    }
+  }
+
+  Future<void> _install() async {
+    if (_saved.isEmpty) return;
+    // 先停所有端口、还原系统代理，再拉起安装器：安装器要覆盖 exe，
+    // 本进程留着会锁文件；托盘图标也跟着一起退，不留下死图标。
+    try {
+      await widget.state.shutdownForQuit();
+    } catch (_) {}
+    try {
+      await Process.start(
+        _saved,
+        const <String>[],
+        mode: ProcessStartMode.detached,
+      );
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _fail = L.f('启动安装包失败：{0}', ['$e']);
+        });
+      }
+      return;
+    }
+    exit(0);
+  }
+
+  Future<void> _reveal() async {
+    if (_saved.isEmpty) return;
+    try {
+      await Process.run('explorer.exe', <String>['/select,', _saved]);
+    } catch (_) {}
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final rel = widget.rel;
+    final canDownload = widget.newer && (rel?.setupUrl ?? '').isNotEmpty;
+    return AlertDialog(
+      title: Text(L.s('检查更新')),
+      content: SizedBox(
+        width: 600,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            for (final line in widget.lines)
+              Padding(
+                padding: const EdgeInsets.only(bottom: MphSpace.xs),
+                child: SelectableText(
+                  line,
+                  style: TextStyle(
+                    color: widget.newer ? kGreen : kTextDim,
+                    fontSize: MphTextSize.micro,
+                    height: 1.6,
+                  ),
+                ),
+              ),
+            if (canDownload) ...[
+              const SizedBox(height: MphSpace.s6),
+              if (_busy) ...[
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(3),
+                  child: LinearProgressIndicator(
+                    minHeight: 6,
+                    value: _total > 0 ? (_got / _total).clamp(0.0, 1.0) : null,
+                  ),
+                ),
+                const SizedBox(height: MphSpace.s6),
+                Text(
+                  _total > 0
+                      ? L.f('正在下载：{0} / {1} MB', [
+                          _mb(_got),
+                          _mb(_total),
+                        ])
+                      : L.f('正在下载：{0} MB', [_mb(_got)]),
+                  style: TextStyle(
+                    color: kTextDim,
+                    fontSize: MphTextSize.micro,
+                  ),
+                ),
+              ],
+              if (_saved.isNotEmpty) ...[
+                Text(
+                  L.s('已下载到本地，可以直接安装：'),
+                  style: TextStyle(
+                    color: kGreen,
+                    fontSize: MphTextSize.micro,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                SelectableText(
+                  _saved,
+                  style: TextStyle(
+                    color: kTextFaint,
+                    fontSize: MphTextSize.micro,
+                  ),
+                ),
+                const SizedBox(height: MphSpace.s6),
+                Row(
+                  children: [
+                    TextButton.icon(
+                      onPressed: _install,
+                      icon: const Icon(Icons.play_arrow_rounded, size: 16),
+                      label: Text(L.s('立即安装（会先退出本程序）')),
+                    ),
+                    TextButton.icon(
+                      onPressed: _reveal,
+                      icon: const Icon(Icons.folder_open_rounded, size: 16),
+                      label: Text(L.s('打开所在文件夹')),
+                    ),
+                  ],
+                ),
+              ],
+              if (_fail.isNotEmpty)
+                Text(
+                  L.f('下载失败：{0}', [_fail]),
+                  style: TextStyle(color: kRed, fontSize: MphTextSize.micro),
+                ),
+            ],
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(L.s('关闭')),
+        ),
+        if (rel != null && rel.pageUrl.isNotEmpty)
+          TextButton(
+            onPressed: () => _AboutPage._openUrl(rel.pageUrl),
+            child: Text(L.s('打开发版页')),
+          ),
+        if (canDownload && !_busy && _saved.isEmpty)
+          FilledButton.tonal(
+            onPressed: _download,
+            child: Text(L.s('下载到本地')),
+          ),
+      ],
+    );
+  }
+}
 
 /// 当前可执行文件所在目录 = 实际「安装入口」指向的位置
 String _installDir() {

@@ -13,6 +13,7 @@ class AppRelease {
     required this.tag,
     required this.pageUrl,
     required this.setupUrl,
+    this.setupSize,
   });
 
   /// 最新 tag，例如 v0.5.10
@@ -23,6 +24,9 @@ class AppRelease {
 
   /// 安装包直链（可能为空）
   final String? setupUrl;
+
+  /// 安装包字节数（发版记录里的 size；拿不到就是 null）
+  final int? setupSize;
 
   String get version => tag.replaceFirst(RegExp('^[vV]'), '');
 }
@@ -82,6 +86,7 @@ Future<AppRelease> fetchLatestRelease({
       if (tag.isEmpty) throw '返回里没有 tag_name';
       final page = (map['html_url'] as String?) ?? '';
       String? setup;
+      int? setupSize;
       final assets = map['assets'];
       if (assets is List) {
         for (final a in assets) {
@@ -89,14 +94,99 @@ Future<AppRelease> fetchLatestRelease({
             final name = (a['name'] as String?) ?? '';
             if (name.toLowerCase().endsWith('.exe')) {
               setup = a['browser_download_url'] as String?;
+              final size = a['size'];
+              setupSize = size is int ? size : null;
               if (name.contains('setup')) break;
             }
           }
         }
       }
-      return AppRelease(tag: tag, pageUrl: page, setupUrl: setup);
+      return AppRelease(
+        tag: tag,
+        pageUrl: page,
+        setupUrl: setup,
+        setupSize: setupSize,
+      );
     } catch (e) {
       lastError = e;
+    } finally {
+      client?.close(force: true);
+    }
+  }
+  throw Exception('$lastError');
+}
+
+/// 把安装包直接下载到本地（用户 2026-12-29：更新要「直接获取下载到本地」，
+/// 不能只弹一句「去发版页自己下」）。
+///
+/// 网络策略与检查更新一致：先直连，直连不成再依次借运行中的本机端口。
+/// 落盘先写 `.part` 再改名，中途失败绝不留半个包；下完校验字节数与
+/// Windows 可执行文件头（MZ），拿到错误页/拦截页的 HTML 会直接报错。
+Future<File> downloadSetup(
+  AppRelease rel, {
+  required String dir,
+  void Function(int got, int total)? onProgress,
+  List<int> proxyPorts = const <int>[],
+}) async {
+  final url = rel.setupUrl;
+  if (url == null || url.trim().isEmpty) {
+    throw StateError('这个版本没有可下载的 .exe 安装包');
+  }
+  final folder = Directory(dir)..createSync(recursive: true);
+  final fileName = Uri.parse(url).pathSegments.isEmpty
+      ? 'EgressNest-${rel.version}-setup.exe'
+      : Uri.parse(url).pathSegments.last;
+  final out = File('${folder.path}${Platform.pathSeparator}$fileName');
+  final part = File('${out.path}.part');
+  Object? lastError;
+  final attempts = <int?>[null, ...proxyPorts];
+  for (final port in attempts) {
+    HttpClient? client;
+    IOSink? sink;
+    try {
+      if (part.existsSync()) part.deleteSync();
+      client = HttpClient()
+        ..connectionTimeout = const Duration(seconds: 10)
+        ..autoUncompress = false;
+      if (port != null) {
+        client.findProxy = (uri) => 'PROXY 127.0.0.1:$port';
+      }
+      final req = await client.getUrl(Uri.parse(url));
+      req.headers.set('User-Agent', 'EgressNest-updater');
+      final res = await req.close().timeout(const Duration(seconds: 20));
+      if (res.statusCode != 200) throw 'HTTP ${res.statusCode}';
+      final total = res.contentLength;
+      onProgress?.call(0, total);
+      sink = part.openWrite();
+      var got = 0;
+      await for (final chunk in res.timeout(const Duration(seconds: 60))) {
+        sink.add(chunk);
+        got += chunk.length;
+        onProgress?.call(got, total);
+      }
+      await sink.flush();
+      await sink.close();
+      sink = null;
+      final want = rel.setupSize ?? -1;
+      if (want > 0 && got != want) {
+        throw '下载了 $got 字节，发版记录是 $want 字节';
+      }
+      final raf = await part.open();
+      final head = await raf.read(2);
+      await raf.close();
+      if (head.length < 2 || head[0] != 0x4D || head[1] != 0x5A) {
+        throw '下到的不是 Windows 可执行文件';
+      }
+      if (out.existsSync()) out.deleteSync();
+      return part.renameSync(out.path);
+    } catch (e) {
+      lastError = e;
+      try {
+        await sink?.close();
+      } catch (_) {}
+      try {
+        if (part.existsSync()) part.deleteSync();
+      } catch (_) {}
     } finally {
       client?.close(force: true);
     }
