@@ -5,7 +5,7 @@ Unicode true
 !include "LogicLib.nsh"
 
 !define APP_NAME "EgressNest"
-!define APP_VERSION "0.5.8"
+!define APP_VERSION "0.5.9"
 !define APP_EXE "egress_nest.exe"
 !define REG_INST "Software\EgressNest"
 !define REG_UNINST "Software\Microsoft\Windows\CurrentVersion\Uninstall\EgressNest"
@@ -112,20 +112,35 @@ Function .onInit
     ${EndIf}
   ${EndIf}
 
-  ; 旧进程还在跑：新旧两个 exe 名都认，明说 + 一键正常退出
+  ; 旧进程还在跑：用「能不能以追加方式打开 exe」判断（运行中的 exe 被独占），
+  ; 不再用 tasklist/findstr —— 它的输出解析会受 PATH 与栈顺序影响，把「没在跑」
+  ; 误判成「在跑」，于是对着空进程发 --quit，旧版会把 --quit 当正常启动，
+  ; 新开一个界面永远不退，安装器卡死。
   StrCpy $2 0
+  StrCpy $7 0
   ${Do}
-    StrCpy $4 ""
-    nsExec::ExecToStack 'cmd /c tasklist /FI "IMAGENAME eq ${APP_EXE}" /NH | findstr /I /C:"${APP_EXE}"'
-    Pop $3
-    Pop $4
-    ${If} $4 == ""
-      nsExec::ExecToStack 'cmd /c tasklist /FI "IMAGENAME eq ${OLD_APP_EXE}" /NH | findstr /I /C:"${OLD_APP_EXE}"'
-      Pop $3
-      Pop $5
-      StrCpy $4 "$5"
+    StrCpy $8 "0"
+    ${If} ${FileExists} "$INSTDIR\${APP_EXE}"
+      ClearErrors
+      FileOpen $9 "$INSTDIR\${APP_EXE}" a
+      ${If} ${Errors}
+        StrCpy $8 "1"
+      ${Else}
+        FileClose $9
+      ${EndIf}
     ${EndIf}
-    ${If} $4 == ""
+    ${If} $8 == "0"
+      ${AndIf} $OLDINSTDIR != ""
+      ${AndIf} ${FileExists} "$OLDINSTDIR\${OLD_APP_EXE}"
+        ClearErrors
+        FileOpen $9 "$OLDINSTDIR\${OLD_APP_EXE}" a
+        ${If} ${Errors}
+          StrCpy $8 "1"
+        ${Else}
+          FileClose $9
+        ${EndIf}
+    ${EndIf}
+    ${If} $8 == "0"
       ${ExitDo}
     ${EndIf}
     ${If} $2 >= 3
@@ -142,15 +157,19 @@ Function .onInit
         Abort
       ${EndIf}
     ${EndIf}
-    ${If} $OLDINSTDIR != ""
-      ${If} ${FileExists} "$OLDINSTDIR\${OLD_APP_EXE}"
-        nsExec::Exec '"$OLDINSTDIR\${OLD_APP_EXE}" --quit'
+    ; --quit 只发一次，并且不等待（Exec 非阻塞）：
+    ; 万一目标版本把 --quit 当成正常启动，也顶多是它自己开个界面，安装器不会等死。
+    ${If} $7 == 0
+      StrCpy $7 1
+      ${If} $OLDINSTDIR != ""
+        ${If} ${FileExists} "$OLDINSTDIR\${OLD_APP_EXE}"
+          Exec '"$OLDINSTDIR\${OLD_APP_EXE}" --quit'
+        ${EndIf}
+      ${EndIf}
+      ${If} ${FileExists} "$INSTDIR\${APP_EXE}"
+        Exec '"$INSTDIR\${APP_EXE}" --quit'
       ${EndIf}
     ${EndIf}
-    ${If} ${FileExists} "$INSTDIR\${APP_EXE}"
-      nsExec::Exec '"$INSTDIR\${APP_EXE}" --quit'
-    ${EndIf}
-    Pop $3
     Sleep 6000
   ${Loop}
 FunctionEnd

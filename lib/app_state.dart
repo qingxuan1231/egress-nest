@@ -17,6 +17,7 @@ import 'net_knock.dart';
 import 'pac.dart';
 import 'platform/app_autostart.dart';
 import 'platform/desktop_shell.dart';
+import 'platform/install_repair.dart';
 import 'platform/self_stats.dart';
 import 'platform/system_proxy.dart';
 import 'pool.dart';
@@ -412,6 +413,62 @@ class AppState extends ChangeNotifier {
     }
     await refreshSystemProxy();
     return result.ok ? result.message : '恢复失败：${result.message}';
+  }
+
+  /// 设置页「检查并修复」：安装注册表/旧快捷方式 + 系统代理与 PAC 残留。
+  /// 只修指向本应用、且本应用此刻并没有在接管的那些项；别的客户端的设置不动。
+  Future<List<String>> repairInstallAndProxy({bool fix = true}) async {
+    final lines = <String>[];
+    lines.addAll(await repairInstallRegistry(fix: fix));
+
+    final proxy = await readSystemProxy();
+    final taking =
+        store.systemTakeover && systemPointsToUs && alivePorts.isNotEmpty;
+    if (taking) {
+      lines.add('系统代理：正在由本应用接管且已生效（${proxy.summary}），未改动');
+      return lines;
+    }
+    if (!_proxyLooksOurs(proxy)) {
+      lines.add('系统代理：没有本应用残留（${proxy.summary}）');
+      return lines;
+    }
+    if (!fix) {
+      lines.add('将清掉本应用残留的系统代理/PAC（${proxy.summary}）');
+      return lines;
+    }
+    if (store.sysBackup.isNotEmpty) {
+      final msg = await releaseSystem();
+      lines.add(
+        store.systemTakeover
+            ? '还原系统代理失败：$msg（残留 ${proxy.summary}）'
+            : '已按接管前的备份还原系统代理/PAC（清掉残留 ${proxy.summary}）',
+      );
+    } else {
+      final result = await clearSystemProxy();
+      if (result.ok) {
+        store.systemTakeover = false;
+        await store.save();
+        await refreshSystemProxy();
+        lines.add('已清掉本应用残留的系统代理/PAC（${proxy.summary}）');
+      } else {
+        lines.add('清理系统代理失败：${result.message}（残留 ${proxy.summary}）');
+      }
+    }
+    return lines;
+  }
+
+  /// 系统代理/PAC 是不是指向本应用（本机回环 + 本应用端口或 /pac/ 路径）
+  bool _proxyLooksOurs(SystemProxyState proxy) {
+    if (proxy.pacUrl.contains('/pac/')) return true;
+    final server = proxy.server.trim();
+    if (!server.startsWith('127.0.0.1:')) return false;
+    final port = int.tryParse(server.split(':').last);
+    if (port == null) return false;
+    if (port == store.singlePort || port == pacPort) return true;
+    for (final inst in store.instances) {
+      if (inst.port == port) return true;
+    }
+    return false;
   }
 
   /// 开机自启（用户级 Run 键）：状态以注册表为准，不住内存里假设

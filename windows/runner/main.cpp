@@ -192,6 +192,15 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   // 告诉 Dart 侧「单实例已经由 C++ 拿下了」，别再用 v1 的锁把自己判成第二实例
   ::SetEnvironmentVariableW(L"MPH_PRIMARY", L"1");
 
+  // 安装包升级前会用 --quit 请旧进程退出；若此刻没有旧进程，这一进程就是主实例，
+  // 直接退出，不建窗口、不进 Dart —— 否则安装包的 nsExec 会一直等这个「新开」的界面。
+  if (command_line != nullptr && ::wcsstr(command_line, L"--quit") != nullptr) {
+    if (single_mutex != nullptr) {
+      ::CloseHandle(single_mutex);
+    }
+    return EXIT_SUCCESS;
+  }
+
   flutter::DartProject project(L"data");
 
   std::vector<std::string> command_line_arguments =

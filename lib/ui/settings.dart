@@ -35,6 +35,77 @@ class _SettingsPageState extends State<_SettingsPage> {
     super.dispose();
   }
 
+  /// 安装与系统代理残留：先只读检查，列出问题；用户点「执行修复」才真的写。
+  /// 用户 2026-12-29 明确：不许一键就改系统设置。
+  Future<void> _repair({bool fix = false}) async {
+    List<String> lines;
+    try {
+      lines = await state.repairInstallAndProxy(fix: fix);
+    } catch (e) {
+      // 读注册表/系统代理任何一步失败都要说出来，不能点了没反应
+      lines = <String>['检查时出错：$e'];
+    }
+    if (!mounted) return;
+    final actionable = lines.any(
+      (line) =>
+          line.startsWith('将修') ||
+          line.startsWith('将删') ||
+          line.startsWith('将清'),
+    );
+    final run = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(fix ? L.s('已执行修复') : L.s('检查结果（还没改任何东西）')),
+        content: SizedBox(
+          width: 620,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxHeight: 420),
+            child: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (final line in lines)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: MphSpace.xs),
+                      child: SelectableText(
+                        line,
+                        style: TextStyle(
+                          color:
+                              line.startsWith('已修') ||
+                                  line.startsWith('已删') ||
+                                  line.startsWith('已清')
+                              ? kGreen
+                              : line.startsWith('将修') ||
+                                    line.startsWith('将删') ||
+                                    line.startsWith('将清')
+                              ? kWarn
+                              : kTextDim,
+                          fontSize: MphTextSize.micro,
+                          height: 1.6,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(L.s('关闭')),
+          ),
+          if (!fix && actionable)
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text(L.s('执行修复')),
+            ),
+        ],
+      ),
+    );
+    if (run == true && mounted) await _repair(fix: true);
+  }
+
   /// 只比 UI 能改的那几项，判断「有没有没保存的改动」
   bool get _dirty {
     if ((int.tryParse(_pacCtl.text.trim()) ?? state.pacPort) != state.pacPort)
@@ -400,6 +471,32 @@ if ($d.ShowDialog() -eq 'OK') { Write-Output $d.FileName }
               fontSize: MphTextSize.micro,
               height: 1.7,
             ),
+          ),
+        ),
+      ],
+    );
+
+    final repairCard = _Section(
+      title: L.s('安装与系统代理残留'),
+      icon: Icons.health_and_safety_outlined,
+      foldKey: 'settings.repair',
+      initiallyOpen: false,
+      children: [
+        Text(
+          L.s('检查安装位置、卸载项、开机自启、改名前的旧键与旧快捷方式，以及系统代理/PAC 是否还指向本应用已经不在的端口；发现问题就地修正或清掉。只动注册表与旧快捷方式，删不动程序目录，也不碰订阅与配置。'),
+          style: TextStyle(
+            color: kTextFaint,
+            fontSize: MphTextSize.micro,
+            height: 1.7,
+          ),
+        ),
+        const SizedBox(height: MphSpace.s6),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: _GhostButton(
+            label: L.s('检查'),
+            icon: Icons.search_rounded,
+            onTap: () => _repair(),
           ),
         ),
       ],
@@ -908,6 +1005,8 @@ if ($d.ShowDialog() -eq 'OK') { Write-Output $d.FileName }
         backupCard,
         columnGap,
         dataCard,
+        columnGap,
+        repairCard,
       ],
     );
     final body = LayoutBuilder(
@@ -931,6 +1030,8 @@ if ($d.ShowDialog() -eq 'OK') { Write-Output $d.FileName }
               backupCard,
               columnGap,
               dataCard,
+              columnGap,
+              repairCard,
             ],
           );
         }
