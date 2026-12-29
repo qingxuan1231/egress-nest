@@ -162,6 +162,9 @@ class AppStore {
   /// 用户 2026-12-30：默认就是收起的，要看整张卡再点「打开」。
   bool firstPortCollapsed = true;
 
+  /// 总览页「全局流量」卡折叠成一行（用户 2026-12-30：折叠起来占小一点空间）。
+  bool trafficCollapsed = false;
+
   /// 「站点连通性」用哪个端口测（实例 id；空 = 第一个端口）。
   /// 用户 2026-12-29 要求：默认用第一个端口的出口，也可以自己选别的口。
   String sitesPortId = '';
@@ -489,6 +492,7 @@ class AppStore {
       egressMutex = raw['egressMutex'] == true;
       hideTimeoutNodes = raw['hideTimeoutNodes'] == true;
       firstPortCollapsed = raw['firstPortCollapsed'] != false;
+      trafficCollapsed = raw['trafficCollapsed'] == true;
       sitesPortId = '${raw['sitesPortId'] ?? ''}';
       final sitesMin = raw['sitesIntervalMin'];
       if (sitesMin is num && sitesMin >= 0 && sitesMin <= 24 * 60) {
@@ -643,6 +647,7 @@ class AppStore {
       'egressMutex': egressMutex,
       'hideTimeoutNodes': hideTimeoutNodes,
       'firstPortCollapsed': firstPortCollapsed,
+      'trafficCollapsed': trafficCollapsed,
       'sitesPortId': sitesPortId,
       'sitesIntervalMin': sitesIntervalMin,
       'nodeProbeIntervalMin': nodeProbeIntervalMin,

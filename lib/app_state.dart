@@ -2323,6 +2323,13 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// 总览页「全局流量」卡折叠／展开（落盘，切页重启都保持）。
+  Future<void> toggleTrafficCollapsed() async {
+    store.trafficCollapsed = !store.trafficCollapsed;
+    await store.save();
+    notifyListeners();
+  }
+
   final Set<String> _mutexBusy = {};
   final Map<String, int> _mutexSwitchCount = {};
   final Map<String, int> _mutexCooldown = {};

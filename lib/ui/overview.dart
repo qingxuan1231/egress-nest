@@ -215,6 +215,7 @@ class _MultiBody extends StatelessWidget {
     // 卡内曲线铺满剩余高度，0 速率基线压到贴着卡的下边距（不再在半空悬着），
     // 停/启都是同一块高度。
     Widget trafficCardOf({bool grow = false}) {
+      final collapsed = state.store.trafficCollapsed;
       Widget area() => state.runningCount > 0
           ? MphLive(
               state: state,
@@ -276,14 +277,23 @@ class _MultiBody extends StatelessWidget {
                       color: kTextFaint,
                     ),
                   ),
+                  const SizedBox(width: MphSpace.sm),
+                  _FoldToggle(
+                    collapsed: collapsed,
+                    tooltip: '全局流量',
+                    onTap: () => state.toggleTrafficCollapsed(),
+                  ),
                 ],
               ),
               const SizedBox(height: MphSpace.s6),
-              // 这一块每秒重画，给它自己的边界，不牵动整页
-              if (grow)
-                Expanded(child: area())
-              else
-                SizedBox(height: 78, child: area()),
+              // 折叠时只留这一行，坡峰图区整体收起，高度让给下面的端口档案
+              if (!collapsed) ...[
+                // 这一块每秒重画，给它自己的边界，不牵动整页
+                if (grow)
+                  Expanded(child: area())
+                else
+                  SizedBox(height: 78, child: area()),
+              ],
             ],
           ),
         ),
@@ -1160,10 +1170,14 @@ class _MultiBody extends StatelessWidget {
                     const SizedBox(height: MphSpace.md),
                     // 全局流量：卡片与坡峰图区都定高，停了也不塌下去；
                     // 05:52 第 1/3 条：高度 = 146 + 三卡让出的 1/5，曲线铺满、基线贴底边距
-                    SizedBox(
-                      height: trafficH,
-                      child: trafficCardOf(grow: true),
-                    ),
+                    // 折叠时只留标题那行，让出来的高度自动给下面的端口档案
+                    if (state.store.trafficCollapsed)
+                      trafficCardOf()
+                    else
+                      SizedBox(
+                        height: trafficH,
+                        child: trafficCardOf(grow: true),
+                      ),
                     const SizedBox(height: MphSpace.md),
                     archiveHeaderOf(context),
                     const SizedBox(height: MphSpace.s6),
@@ -2461,6 +2475,59 @@ String _exitRegionMismatchWhy(InstMetrics m) {
     regionLabel(regionOf(m.node)),
     m.exitCountryCode,
   ]);
+}
+
+/// 卡片标题行右侧的折叠小按钮：文字与图标都写「现在的状态」，
+/// 和「本地端口」那个收起/展开按钮同一口径（展开态写展开、折叠态写隐藏）。
+class _FoldToggle extends StatelessWidget {
+  const _FoldToggle({
+    required this.collapsed,
+    required this.tooltip,
+    required this.onTap,
+  });
+
+  final bool collapsed;
+  final String tooltip;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return _HoverHit(
+      tooltip: tooltip,
+      focusRadius: MphRadius.lg,
+      onTap: onTap,
+      builder: (context, hovered, pressed) => Container(
+        height: 26,
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        decoration: BoxDecoration(
+          color: hovered ? kHoverStrong : kPanelSoft,
+          borderRadius: BorderRadius.circular(MphRadius.lg),
+          border: Border.all(color: kLine, width: MphStroke.hair),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              collapsed
+                  ? Icons.visibility_off_rounded
+                  : Icons.visibility_rounded,
+              size: MphIcon.xs,
+              color: kTextDim,
+            ),
+            const SizedBox(width: 4),
+            Text(
+              collapsed ? L.s('隐藏') : L.s('展开'),
+              style: TextStyle(
+                color: kTextDim,
+                fontSize: MphTextSize.micro,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 /// 「本地端口」卡运行中/连接那一行里的小按钮：收起或展开第一个端口卡片。
