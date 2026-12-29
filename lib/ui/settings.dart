@@ -13,6 +13,21 @@ class _SettingsPageState extends State<_SettingsPage> {
   late final TextEditingController _pacCtl = TextEditingController(
     text: '${widget.state.pacPort}',
   );
+
+  /// 地区池的三个数字放在**页面级**持有，而不是放在地区池卡片自己的 State 里。
+  /// 以前卡片自己 new controller：用户改完数字直接点页面右上角「保存设置」，
+  /// 只有 PAC 被保存，第二次进页面时卡片又按落盘值重建 controller，
+  /// 表现就是「地区池设置保存之后，切到别的页再回来又变回 60 / 800 / 60」
+  /// （用户 2026-12-29 报的就是这个）。现在由页面统一持有、统一保存。
+  late final TextEditingController _poolIntervalCtl = TextEditingController(
+    text: '${widget.state.store.poolInterval}',
+  );
+  late final TextEditingController _poolThresholdCtl = TextEditingController(
+    text: '${widget.state.store.poolThreshold}',
+  );
+  late final TextEditingController _poolCooldownCtl = TextEditingController(
+    text: '${widget.state.store.poolCooldown}',
+  );
   bool _saving = false;
 
   /// 提权状态 / 托盘挂载 / 热键状态：以前这三块把 `FutureBuilder(future: ...)`
@@ -30,6 +45,10 @@ class _SettingsPageState extends State<_SettingsPage> {
   void initState() {
     super.initState();
     _pacCtl.addListener(_onDraftChanged);
+    // 地区池的三个数字也参与「有未保存的改动」判断，改了要让「保存设置」亮起来
+    _poolIntervalCtl.addListener(_onDraftChanged);
+    _poolThresholdCtl.addListener(_onDraftChanged);
+    _poolCooldownCtl.addListener(_onDraftChanged);
     // 自启状态以注册表为准，进页面就对一次（可能被外部工具改过）
     widget.state.refreshAppAutoStart();
     // 网卡列表只在进页面时扫一次（60 秒内复用），不挂在每帧上
@@ -56,6 +75,9 @@ class _SettingsPageState extends State<_SettingsPage> {
   @override
   void dispose() {
     _pacCtl.dispose();
+    _poolIntervalCtl.dispose();
+    _poolThresholdCtl.dispose();
+    _poolCooldownCtl.dispose();
     super.dispose();
   }
 
@@ -131,9 +153,29 @@ class _SettingsPageState extends State<_SettingsPage> {
   }
 
   /// 只比 UI 能改的那几项，判断「有没有没保存的改动」
+  ///
+  /// 地区池那三个数字也算：以前这里只比 PAC 端口，用户只改了间隔 / 阈值 / 冷却时
+  /// `_dirty` 一直是 false → 右上角「保存设置」始终是**禁用**状态，点下去没有任何反应，
+  /// 也不会有 toast，切页回来自然就看见默认值（用户 2026-12-29 报的 bug）。
   bool get _dirty {
-    if ((int.tryParse(_pacCtl.text.trim()) ?? state.pacPort) != state.pacPort)
+    if ((int.tryParse(_pacCtl.text.trim()) ?? state.pacPort) != state.pacPort) {
       return true;
+    }
+    if ((int.tryParse(_poolIntervalCtl.text.trim()) ??
+            state.store.poolInterval) !=
+        state.store.poolInterval) {
+      return true;
+    }
+    if ((int.tryParse(_poolThresholdCtl.text.trim()) ??
+            state.store.poolThreshold) !=
+        state.store.poolThreshold) {
+      return true;
+    }
+    if ((int.tryParse(_poolCooldownCtl.text.trim()) ??
+            state.store.poolCooldown) !=
+        state.store.poolCooldown) {
+      return true;
+    }
     return false;
   }
 
@@ -246,16 +288,42 @@ if ($d.ShowDialog() -eq 'OK') { Write-Output $d.FileName }
   }
 
   /// PAC 端口（分流规则在「规则」页自己保存；内核路径不再由用户填）
+  ///
+  /// 顺带把本页地区池的三个数字一起落盘：页面顶部只有一个「保存设置」，
+  /// 用户改完数字点它、切页再回来却变回默认值，就是这么来的。
   Future<void> _saveAll() async {
     if (_saving) return;
     setState(() => _saving = true);
     try {
+      // 先存地区池，再动 PAC：PAC 起停出问题（端口被占、权限不足）不该连带
+      // 让地区池的数字存不下去
+      await state.savePoolSettings(
+        interval: int.tryParse(_poolIntervalCtl.text.trim()),
+        threshold: int.tryParse(_poolThresholdCtl.text.trim()),
+        cooldown: int.tryParse(_poolCooldownCtl.text.trim()),
+        // 不动订阅优先级；池子内容没变，不必重建（健康检查心跳下一轮就用新间隔）
+        rebuild: false,
+      );
       final port = int.tryParse(_pacCtl.text.trim());
       await state.saveSettings(
         kernelPath: state.store.kernelPath,
         pacPort: port != null && port != state.pacPort ? port : state.pacPort,
       );
-      if (mounted) toast(context, L.f('已保存：PAC {0}', [state.pacPort]));
+      // 回写被 clamp / 被回填后的真实值，界面上不会留下一个「看着存了其实没存」的数字
+      _poolIntervalCtl.text = '${state.store.poolInterval}';
+      _poolThresholdCtl.text = '${state.store.poolThreshold}';
+      _poolCooldownCtl.text = '${state.store.poolCooldown}';
+      if (mounted) {
+        toast(
+          context,
+          L.f('已保存：PAC {0} · 地区池 {1}s / {2}ms / {3}s', [
+            state.pacPort,
+            state.store.poolInterval,
+            state.store.poolThreshold,
+            state.store.poolCooldown,
+          ]),
+        );
+      }
     } catch (err) {
       if (mounted) {
         toast(
@@ -380,7 +448,14 @@ if ($d.ShowDialog() -eq 'OK') { Write-Output $d.FileName }
         color: state.pool.nodes.isEmpty ? kWarn : kGreen,
         icon: Icons.account_tree_outlined,
       ),
-      children: [_PoolSettings(state: state)],
+      children: [
+        _PoolSettings(
+          state: state,
+          intervalCtl: _poolIntervalCtl,
+          thresholdCtl: _poolThresholdCtl,
+          cooldownCtl: _poolCooldownCtl,
+        ),
+      ],
     );
 
     final kernelCard = _Section(

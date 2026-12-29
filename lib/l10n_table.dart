@@ -1461,6 +1461,7 @@ const Map<String, String> kL10nEnTpl = {
   "已保存 {0} 条软件规则": "Saved {0} app rules",
   "已保存 {0} 条网站规则（重复项已合并）": "Saved {0} site rules (duplicates merged)",
   "已保存：PAC {0}": "Saved: PAC {0}",
+  "已保存：PAC {0} · 地区池 {1}s / {2}ms / {3}s": "Saved: PAC {0} · region pool {1}s / {2}ms / {3}s",
   "已测 {0}": "Tested {0}",
   "已导出到 {0}": "Exported to {0}",
   "已导出脱敏版（不含订阅链接）到 {0}": "Exported a redacted copy (no subscription links) to {0}",
@@ -1525,6 +1526,7 @@ const Map<String, String> kL10nEnTpl = {
 
 /// 简中模板（带 {0} 占位）→ 繁中
 const Map<String, String> kL10nHantTpl = {
+  "已保存：PAC {0} · 地区池 {1}s / {2}ms / {3}s": "已保存：PAC {0} · 地區池 {1}s / {2}ms / {3}s",
   "正在下载：{0} / {1} MB": "正在下載：{0} / {1} MB",
   "正在下载：{0} MB": "正在下載：{0} MB",
   "下载失败：{0}": "下載失敗：{0}",

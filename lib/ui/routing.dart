@@ -1040,45 +1040,43 @@ class _RuleSimulatorState extends State<_RuleSimulator> {
 
 /// 设置页里的「地区池」：健康检查间隔 / 延迟阈值 / 切换冷却 / 订阅优先级
 class _PoolSettings extends StatefulWidget {
-  const _PoolSettings({required this.state});
+  const _PoolSettings({
+    required this.state,
+    required this.intervalCtl,
+    required this.thresholdCtl,
+    required this.cooldownCtl,
+  });
 
   final AppState state;
+
+  /// 三个数字的输入框由设置页统一持有：这样页面右上角「保存设置」也能一起存，
+  /// 卡片自己 new 的话，改完数字只点页面的保存、切页回来就退回默认值了。
+  final TextEditingController intervalCtl;
+  final TextEditingController thresholdCtl;
+  final TextEditingController cooldownCtl;
 
   @override
   State<_PoolSettings> createState() => _PoolSettingsState();
 }
 
 class _PoolSettingsState extends State<_PoolSettings> {
-  late final TextEditingController _interval = TextEditingController(
-    text: '${widget.state.store.poolInterval}',
-  );
-  late final TextEditingController _threshold = TextEditingController(
-    text: '${widget.state.store.poolThreshold}',
-  );
-  late final TextEditingController _cooldown = TextEditingController(
-    text: '${widget.state.store.poolCooldown}',
-  );
   bool _busy = false;
 
   AppState get state => widget.state;
-
-  @override
-  void dispose() {
-    _interval.dispose();
-    _threshold.dispose();
-    _cooldown.dispose();
-    super.dispose();
-  }
 
   Future<void> _save() async {
     setState(() => _busy = true);
     try {
       await state.savePoolSettings(
-        interval: int.tryParse(_interval.text.trim()),
-        threshold: int.tryParse(_threshold.text.trim()),
-        cooldown: int.tryParse(_cooldown.text.trim()),
+        interval: int.tryParse(widget.intervalCtl.text.trim()),
+        threshold: int.tryParse(widget.thresholdCtl.text.trim()),
+        cooldown: int.tryParse(widget.cooldownCtl.text.trim()),
         order: state.store.poolOrder,
       );
+      // 回写 clamp 后的真实值，输入框不会停在越界数字上
+      widget.intervalCtl.text = '${state.store.poolInterval}';
+      widget.thresholdCtl.text = '${state.store.poolThreshold}';
+      widget.cooldownCtl.text = '${state.store.poolCooldown}';
       if (mounted) toast(context, L.s('地区池设置已保存'));
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -1119,7 +1117,7 @@ class _PoolSettingsState extends State<_PoolSettings> {
           children: [
             Expanded(
               child: _Field(
-                controller: _interval,
+                controller: widget.intervalCtl,
                 label: L.s('健康检查（秒）'),
                 hint: '60',
                 keyboardType: TextInputType.number,
@@ -1128,7 +1126,7 @@ class _PoolSettingsState extends State<_PoolSettings> {
             const SizedBox(width: 10),
             Expanded(
               child: _Field(
-                controller: _threshold,
+                controller: widget.thresholdCtl,
                 label: L.s('延迟阈值（毫秒）'),
                 hint: '800',
                 keyboardType: TextInputType.number,
@@ -1137,7 +1135,7 @@ class _PoolSettingsState extends State<_PoolSettings> {
             const SizedBox(width: 10),
             Expanded(
               child: _Field(
-                controller: _cooldown,
+                controller: widget.cooldownCtl,
                 label: L.s('切换冷却（秒）'),
                 hint: '60',
                 keyboardType: TextInputType.number,

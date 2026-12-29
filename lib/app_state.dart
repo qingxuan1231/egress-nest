@@ -2706,11 +2706,16 @@ class AppState extends ChangeNotifier {
   }
 
   /// 保存地区池的全局参数（健康检查间隔 / 延迟阈值 / 切换冷却 / 订阅优先级）
+  ///
+  /// [rebuild] 为 false 时只落盘、不重建池：设置页顶部的「保存设置」用它，
+  /// 这样改完参数点整个页面的保存也能存住，不用非得再点一次「保存并重建池」。
+  /// 池子内容本身没变，健康检查心跳每轮都读 `store.poolInterval`，下一轮就按新值走。
   Future<void> savePoolSettings({
     int? interval,
     int? threshold,
     int? cooldown,
     List<String>? order,
+    bool rebuild = true,
   }) async {
     if (interval != null) store.poolInterval = interval.clamp(10, 3600);
     if (threshold != null) store.poolThreshold = threshold.clamp(100, 20000);
@@ -2728,7 +2733,7 @@ class AppState extends ChangeNotifier {
         ..addAll(next);
     }
     await store.save();
-    await refreshPool();
+    if (rebuild) await refreshPool();
     notifyListeners();
   }
 
