@@ -180,6 +180,51 @@ class _SettingsPageState extends State<_SettingsPage> {
     return false;
   }
 
+  /// TUN 开关：落盘 → 提示 → 有端口在跑就问「现在重启全部端口吗？」
+  /// 只有提权时开关才可点，所以这里不再判权限。
+  Future<void> _onTunToggled(bool value) async {
+    if (value) {
+      final conflict = await _detectTunConflict();
+      if (!mounted) return;
+      if (conflict != null) {
+        toast(
+          context,
+          L.f('检测到 {0} 正在运行，TUN 可能起不来；已按你的选择继续', [conflict]),
+          error: true,
+        );
+      }
+    }
+    await state.saveNetOptions(tun: value);
+    // 注意：saveNetOptions 会 notifyListeners 把本页重建一次，
+    // 用 context.mounted 会直接判 false 从而把提示和确认框整个吞掉
+    // （用户反馈「关 TUN 没提示」就是这个原因）。这里认 State 的 mounted。
+    if (!mounted) return;
+    toast(context, L.f('已{0} TUN，重启实例后生效', [value ? L.s('开启') : L.s('关闭')]));
+    // 有端口在跑就直接问一句，省得自己去点「全部停止 + 全部启动」
+    if (state.runningCount == 0) return;
+    final running = state.runningCount;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(L.s('现在重启全部端口吗？')),
+        content: Text(L.f('{0} 个端口在跑，重启后 TUN 才生效。', [running])),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(L.s('稍后')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(L.s('现在重启')),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    await state.restartAll();
+    if (mounted) toast(context, L.s('已重启全部端口'));
+  }
+
   /// 检测 TUN 冲突来源（只读查询，绝不结束别人的进程）：
   /// Clash Verge 的 verge-mihomo、FlClash 都会自己建 TUN 网卡，
   /// 同一时刻只能有一个生效，所以开启前必须先告诉用户。
@@ -806,7 +851,14 @@ if ($d.ShowDialog() -eq 'OK') { Write-Output $d.FileName }
           label: L.s('虚拟网卡（TUN）'),
           hint: L.s('开 TUN 需管理员；与其它客户端互斥，只一个生效'),
           value: state.store.tunMode,
-          trailing: state.runningCount == 0
+          trailing: state.tunBlockedByAdmin
+              // 没提权时内核建网卡直接被拒，网卡根本没起来：不许写「已生效」
+              ? _Tag(
+                  text: L.s('未生效 · 需管理员'),
+                  color: kWarn,
+                  icon: Icons.gpp_maybe_outlined,
+                )
+              : state.runningCount == 0
               ? null
               : _Tag(
                   text: state.tunPendingRestart ? L.s('待重启') : L.s('已生效'),
@@ -815,52 +867,19 @@ if ($d.ShowDialog() -eq 'OK') { Write-Output $d.FileName }
                       ? Icons.restart_alt_rounded
                       : Icons.check_circle_outline_rounded,
                 ),
-          onChanged: (value) async {
-            if (value) {
-              final conflict = await _detectTunConflict();
-              if (!mounted) return;
-              if (conflict != null) {
-                toast(
-                  context,
-                  L.f('检测到 {0} 正在运行，TUN 可能起不来；已按你的选择继续', [conflict]),
-                  error: true,
-                );
-              }
-            }
-            await state.saveNetOptions(tun: value);
-            // 注意：saveNetOptions 会 notifyListeners 把本页重建一次，
-            // 用 context.mounted 会直接判 false 从而把提示和确认框整个吞掉
-            // （用户反馈「关 TUN 没提示」就是这个原因）。这里认 State 的 mounted。
-            if (!mounted) return;
-            toast(
-              context,
-              L.f('已{0} TUN，重启实例后生效', [value ? L.s('开启') : L.s('关闭')]),
-            );
-            // 有端口在跑就直接问一句，省得自己去点「全部停止 + 全部启动」
-            if (state.runningCount == 0) return;
-            final running = state.runningCount;
-            final ok = await showDialog<bool>(
-              context: context,
-              builder: (ctx) => AlertDialog(
-                title: Text(L.s('现在重启全部端口吗？')),
-                content: Text(L.f('{0} 个端口在跑，重启后 TUN 才生效。', [running])),
-                actions: [
-                  TextButton(
-                    onPressed: () => Navigator.pop(ctx, false),
-                    child: Text(L.s('稍后')),
-                  ),
-                  FilledButton(
-                    onPressed: () => Navigator.pop(ctx, true),
-                    child: Text(L.s('现在重启')),
-                  ),
-                ],
-              ),
-            );
-            if (ok != true) return;
-            await state.restartAll();
-            if (mounted) toast(context, L.s('已重启全部端口'));
-          },
+          // 没提权＝点不动：TUN 要建虚拟网卡，内核只会报 Access is denied，
+          // 开关直接置灰，别让人以为点开了就生效（用户 2026-12-30 要求）
+          onChanged: state.elevated ? _onTunToggled : null,
         ),
+        if (!state.elevated)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: _GhostButton(
+              label: L.s('以管理员身份重启'),
+              icon: Icons.admin_panel_settings_outlined,
+              onTap: _restartElevated,
+            ),
+          ),
         _SwitchRow(
           label: L.s('DNS 覆写'),
           hint: L.s('关＝内置 DoH；开＝用下列解析器'),

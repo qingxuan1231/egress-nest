@@ -337,7 +337,9 @@ class _SwitchRow extends StatelessWidget {
   final String label;
   final String? hint;
   final bool value;
-  final ValueChanged<bool> onChanged;
+
+  /// 传 null 就是禁用（灰掉、点不动）：例如没提权时的 TUN 开关
+  final ValueChanged<bool>? onChanged;
 
   /// 开关左边的附加标记（例如「已生效 / 待重启」）
   final Widget? trailing;

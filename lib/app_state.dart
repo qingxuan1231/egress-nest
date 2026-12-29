@@ -739,6 +739,8 @@ class AppState extends ChangeNotifier {
 
   Future<void> init() async {
     await store.load();
+    // 提权没提权先测一次：TUN 开关要靠它判断「能不能开」，不能等进设置页才知道
+    await refreshElevated();
     // 端口迁移立刻落盘：不然每次启动都会重新判断一次「这还是旧默认」，
     // 提示会反复弹，用户以为自己没改过它却“又变了”。
     if (store.singlePortMigrated) await store.save();
@@ -3480,6 +3482,24 @@ if (\$p.CommandLine -like '*instances*$instId*') {
       await stopInstance(inst.id);
     }
   }
+
+  /// 当前进程是不是管理员。TUN 要建虚拟网卡、改路由表，没提权时内核只会报
+  /// `Start TUN listening error: configure tun interface: Access is denied.`，
+  /// 网卡根本建不起来，所以界面不许「开着还写已生效」（用户 2026-12-30 指出）。
+  bool elevated = false;
+
+  Future<void> refreshElevated() async {
+    try {
+      final out = await Process.run('net', ['session']);
+      elevated = out.exitCode == 0;
+    } catch (_) {
+      elevated = false;
+    }
+    notifyListeners();
+  }
+
+  /// TUN 开着但当前进程没提权：注定起不来，设置页标「未生效 · 需管理员」。
+  bool get tunBlockedByAdmin => store.tunMode && !elevated;
 
   /// TUN 改了、但还有端口拿旧配置在跑 → 设置页挂「待重启」。
   bool get tunPendingRestart => store.instances.any((inst) {
