@@ -2330,6 +2330,14 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// 「复制链接」用哪个协议（socks5h / socks5 / http / https），落盘。
+  Future<void> setLinkScheme(String scheme) async {
+    if (store.linkScheme == scheme) return;
+    store.linkScheme = scheme;
+    await store.save();
+    notifyListeners();
+  }
+
   final Set<String> _mutexBusy = {};
   final Map<String, int> _mutexSwitchCount = {};
   final Map<String, int> _mutexCooldown = {};
@@ -3338,6 +3346,8 @@ if (\$p.CommandLine -like '*instances*$instId*') {
       rt.pid = pid;
       await KernelApi.waitReady(inst);
       rt.status = InstStatus.running;
+      // 记下这一轮内核实际用的 TUN 开关，设置页据此比对「已生效 / 待重启」
+      rt.tunAtStart = net.tun;
       // 整包模式（单端口 / 原规则口）没有 AUTO/PROXY 这套自建组，不能按池模式记账
       if (inst.usesPool && !wantsPackage) {
         rt.pool.error = '';
@@ -3469,6 +3479,22 @@ if (\$p.CommandLine -like '*instances*$instId*') {
     for (final inst in store.instances) {
       await stopInstance(inst.id);
     }
+  }
+
+  /// TUN 改了、但还有端口拿旧配置在跑 → 设置页挂「待重启」。
+  bool get tunPendingRestart => store.instances.any((inst) {
+    final rt = runtimeOf(inst.id);
+    return rt.running &&
+        rt.tunAtStart != null &&
+        rt.tunAtStart != store.tunMode;
+  });
+
+  /// 全部停止再全部启动：TUN / DNS 覆写 / 出站网卡这些只在生成配置时读，
+  /// 改完要重起内核才生效（用户 2026-12-30：别让人自己去点两遍）。
+  Future<void> restartAll() async {
+    await stopAll();
+    await Future<void>.delayed(const Duration(milliseconds: 800));
+    await startAll();
   }
 
   /// 「退出」前的收尾：停掉所有内核（只按自己的 PID）、把系统代理恢复成

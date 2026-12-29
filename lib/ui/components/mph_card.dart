@@ -331,12 +331,16 @@ class _SwitchRow extends StatelessWidget {
     required this.value,
     required this.onChanged,
     this.hint,
+    this.trailing,
   });
 
   final String label;
   final String? hint;
   final bool value;
   final ValueChanged<bool> onChanged;
+
+  /// 开关左边的附加标记（例如「已生效 / 待重启」）
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
@@ -356,6 +360,10 @@ class _SwitchRow extends StatelessWidget {
                   ),
                 ),
               ),
+              if (trailing != null) ...[
+                trailing!,
+                const SizedBox(width: MphSpace.s6),
+              ],
               MphSwitch(value: value, onChanged: onChanged),
             ],
           ),

@@ -643,6 +643,10 @@ class InstRuntime {
   /// 控制口连续失败次数：连续 3 次不通就认定内核已退出，把状态改成错误
   int ctrlMiss = 0;
 
+  /// 这一轮内核启动时用的 TUN 开关（null＝还没起来过）。
+  /// 设置页拿它跟当前 store.tunMode 比，标「已生效 / 待重启」。
+  bool? tunAtStart;
+
   bool get running => status == InstStatus.running;
 }
 

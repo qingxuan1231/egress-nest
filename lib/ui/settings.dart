@@ -806,10 +806,19 @@ if ($d.ShowDialog() -eq 'OK') { Write-Output $d.FileName }
           label: L.s('虚拟网卡（TUN）'),
           hint: L.s('开 TUN 需管理员；与其它客户端互斥，只一个生效'),
           value: state.store.tunMode,
+          trailing: state.runningCount == 0
+              ? null
+              : _Tag(
+                  text: state.tunPendingRestart ? L.s('待重启') : L.s('已生效'),
+                  color: state.tunPendingRestart ? kWarn : kGreen,
+                  icon: state.tunPendingRestart
+                      ? Icons.restart_alt_rounded
+                      : Icons.check_circle_outline_rounded,
+                ),
           onChanged: (value) async {
             if (value) {
               final conflict = await _detectTunConflict();
-              if (!context.mounted) return;
+              if (!mounted) return;
               if (conflict != null) {
                 toast(
                   context,
@@ -819,11 +828,37 @@ if ($d.ShowDialog() -eq 'OK') { Write-Output $d.FileName }
               }
             }
             await state.saveNetOptions(tun: value);
-            if (context.mounted)
-              toast(
-                context,
-                L.f('已{0} TUN，重启实例后生效', [value ? L.s('开启') : L.s('关闭')]),
-              );
+            // 注意：saveNetOptions 会 notifyListeners 把本页重建一次，
+            // 用 context.mounted 会直接判 false 从而把提示和确认框整个吞掉
+            // （用户反馈「关 TUN 没提示」就是这个原因）。这里认 State 的 mounted。
+            if (!mounted) return;
+            toast(
+              context,
+              L.f('已{0} TUN，重启实例后生效', [value ? L.s('开启') : L.s('关闭')]),
+            );
+            // 有端口在跑就直接问一句，省得自己去点「全部停止 + 全部启动」
+            if (state.runningCount == 0) return;
+            final running = state.runningCount;
+            final ok = await showDialog<bool>(
+              context: context,
+              builder: (ctx) => AlertDialog(
+                title: Text(L.s('现在重启全部端口吗？')),
+                content: Text(L.f('{0} 个端口在跑，重启后 TUN 才生效。', [running])),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(ctx, false),
+                    child: Text(L.s('稍后')),
+                  ),
+                  FilledButton(
+                    onPressed: () => Navigator.pop(ctx, true),
+                    child: Text(L.s('现在重启')),
+                  ),
+                ],
+              ),
+            );
+            if (ok != true) return;
+            await state.restartAll();
+            if (mounted) toast(context, L.s('已重启全部端口'));
           },
         ),
         _SwitchRow(

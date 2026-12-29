@@ -967,62 +967,113 @@ class _MultiBody extends StatelessWidget {
     // 端口档案标题行：宽屏撑满形态与窄屏形态共用这一份。
     // 用户 2026-12-28 实测：1920 宽窗口下「批量重测」不见了 —— 因为那份标题行是
     // 另一处单独写的，只加了按钮到窄屏那份。现在两边都调这里，不再各写一遍。
-    Widget archiveHeaderOf(BuildContext ctx) => Row(
-      children: [
-        Text(L.s('端口档案'), style: Theme.of(ctx).textTheme.titleSmall),
-        const SizedBox(width: MphSpace.s6),
-        Text(
-          // 计数跟「档案里真正有卡」的数量一致：第一个端口收起时它不算在内
-          L.f('{0} 个', [cards.length]),
-          style: TextStyle(color: kTextFaint, fontSize: MphTextSize.micro),
-        ),
-        if (state.portRetestRunning) ...[
-          const SizedBox(width: MphSpace.s6),
-          Text(
-            L.f('批量重测 {0}/{1}', [state.portRetestDone, state.portRetestTotal]),
-            style: TextStyle(color: kAccent, fontSize: MphTextSize.micro),
-          ),
-        ],
-        const Spacer(),
-        // 批量重测：一键逐口实测出口 IP 与连通性，失败标红、可中途取消
-        _GhostButton(
-          label: state.portRetestRunning ? L.s('取消重测') : L.s('批量重测'),
-          icon: state.portRetestRunning
-              ? Icons.cancel_outlined
-              : Icons.refresh_rounded,
-          tooltip: L.s('逐口实测出口与连通性，可取消'),
-          width: 104,
-          onTap: () => onGuard(() async {
-            if (state.portRetestRunning) {
-              state.cancelPortRetest();
-            } else {
-              await state.retestAllPorts();
-            }
-          }),
-        ),
-        const SizedBox(width: MphSpace.md),
-        Tooltip(
-          message: L.s('运行端口出口 IP 不重复，撞了自动换节点'),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                L.s('出口 IP 互斥'),
-                style: TextStyle(
-                  color: state.egressMutex ? kText : kTextDim,
-                  fontSize: MphTextSize.micro,
-                ),
-              ),
+    Widget archiveHeaderOf(BuildContext ctx) => LayoutBuilder(
+      builder: (_, box) {
+        // 窄窗（<860）先省掉「出口 IP 互斥」文字与协议下拉的宽边，只留图标与开关，
+        // 避免这一行被撑出横向溢出（测试 760×820 会撞到）。
+        final compact = box.maxWidth < 860;
+        return Row(
+          children: [
+            Text(L.s('端口档案'), style: Theme.of(ctx).textTheme.titleSmall),
+            const SizedBox(width: MphSpace.s6),
+            Text(
+              // 计数跟「档案里真正有卡」的数量一致：第一个端口收起时它不算在内
+              L.f('{0} 个', [cards.length]),
+              style: TextStyle(color: kTextFaint, fontSize: MphTextSize.micro),
+            ),
+            if (state.portRetestRunning) ...[
               const SizedBox(width: MphSpace.s6),
-              MphSwitch(
-                value: state.egressMutex,
-                tip: L.s('运行端口出口 IP 不重复，撞了自动换节点'),
-                onChanged: (on) => onGuard(() => state.setEgressMutex(on)),
+              Text(
+                L.f('批量重测 {0}/{1}', [
+                  state.portRetestDone,
+                  state.portRetestTotal,
+                ]),
+                style: TextStyle(color: kAccent, fontSize: MphTextSize.micro),
               ),
             ],
-          ),
-        ),
-      ],
+            const Spacer(),
+            // 复制链接用哪个协议：选一次，下面每张卡的复制也跟着走
+            SizedBox(
+              width: compact ? 100 : 124,
+              child: MphSelect<String>(
+                value: state.store.linkScheme,
+                dense: true,
+                icon: compact ? null : Icons.link_rounded,
+                tooltip: L.s('复制链接用哪个协议'),
+                options: const [
+                  MphOption('socks5h', 'socks5h'),
+                  MphOption('socks5', 'socks5'),
+                  MphOption('http', 'http'),
+                  MphOption('https', 'https'),
+                ],
+                onChanged: (v) => onGuard(() => state.setLinkScheme(v)),
+              ),
+            ),
+            const SizedBox(width: MphSpace.s6),
+            // 一键复制：按上面选的协议，把本档案里所有端口拼成链接，一行一个
+            _GhostButton(
+              label: L.s('复制链接'),
+              icon: Icons.copy_all_rounded,
+              tooltip: L.s('按上面协议复制全部端口'),
+              width: compact ? 84 : 96,
+              onTap: () => onGuard(() async {
+                final scheme = state.store.linkScheme;
+                final ports = state.store.orderedInstances
+                    .map((i) => i.port)
+                    .toList();
+                if (ports.isEmpty) return;
+                await Clipboard.setData(
+                  ClipboardData(
+                    text: ports.map((p) => '$scheme://127.0.0.1:$p').join('\n'),
+                  ),
+                );
+                if (!ctx.mounted) return;
+                toast(ctx, L.f('已复制 {0} 行', [ports.length]));
+              }),
+            ),
+            const SizedBox(width: MphSpace.md),
+            // 批量重测：一键逐口实测出口 IP 与连通性，失败标红、可中途取消
+            _GhostButton(
+              label: state.portRetestRunning ? L.s('取消重测') : L.s('批量重测'),
+              icon: state.portRetestRunning
+                  ? Icons.cancel_outlined
+                  : Icons.refresh_rounded,
+              tooltip: L.s('逐口实测出口与连通性，可取消'),
+              width: compact ? 96 : 104,
+              onTap: () => onGuard(() async {
+                if (state.portRetestRunning) {
+                  state.cancelPortRetest();
+                } else {
+                  await state.retestAllPorts();
+                }
+              }),
+            ),
+            const SizedBox(width: MphSpace.md),
+            Tooltip(
+              message: L.s('运行端口出口 IP 不重复，撞了自动换节点'),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (!compact)
+                    Text(
+                      L.s('出口 IP 互斥'),
+                      style: TextStyle(
+                        color: state.egressMutex ? kText : kTextDim,
+                        fontSize: MphTextSize.micro,
+                      ),
+                    ),
+                  if (!compact) const SizedBox(width: MphSpace.s6),
+                  MphSwitch(
+                    value: state.egressMutex,
+                    tip: L.s('运行端口出口 IP 不重复，撞了自动换节点'),
+                    onChanged: (on) => onGuard(() => state.setEgressMutex(on)),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        );
+      },
     );
 
     final grid = state.scaleInstances.isEmpty
@@ -1606,8 +1657,9 @@ class _InstanceCard extends StatelessWidget {
         }
       }),
       MphMenuAction(L.s('复制代理地址'), Icons.copy_rounded, () {
-        Clipboard.setData(ClipboardData(text: '127.0.0.1:${inst.port}'));
-        toast(context, L.f('已复制 127.0.0.1:{0}', [inst.port]));
+        final url = '${state.store.linkScheme}://127.0.0.1:${inst.port}';
+        Clipboard.setData(ClipboardData(text: url));
+        toast(context, L.f('已复制 {0}', [url]));
       }),
       MphMenuAction(L.s('复制 PAC'), Icons.settings_ethernet_rounded, () {
         final url = state.pacUrl(inst.id);
@@ -1798,10 +1850,10 @@ class _InstanceCard extends StatelessWidget {
                     value: '127.0.0.1:${inst.port}',
                     trailing: L.f('控制 {0}', [inst.ctrlPort]),
                     onCopy: () {
-                      Clipboard.setData(
-                        ClipboardData(text: '127.0.0.1:${inst.port}'),
-                      );
-                      toast(context, L.f('已复制 127.0.0.1:{0}', [inst.port]));
+                      final url =
+                          '${state.store.linkScheme}://127.0.0.1:${inst.port}';
+                      Clipboard.setData(ClipboardData(text: url));
+                      toast(context, L.f('已复制 {0}', [url]));
                     },
                   ),
                 ),
