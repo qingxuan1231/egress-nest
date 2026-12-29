@@ -13,7 +13,7 @@ class _RoutingPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final wide = mphContentWidth(context) >= 1080;
+    final wide = mphContentWidth(context) >= 950;
     // 空态不撑满：PAC 没有生效规则、软件规则一条都没有时，卡片按内容收紧，
     // 不让整列留一大片黑底（v0.4.20 实测第 3 条）。
     final pacHas = state.store.routeRules.any(

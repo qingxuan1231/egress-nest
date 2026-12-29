@@ -1171,9 +1171,18 @@ if ($d.ShowDialog() -eq 'OK') { Write-Output $d.FileName }
         repairCard,
       ],
     );
+    // 用户 2026-12-30：鼠标放哪就滚哪块，页面本身别整屏滚。
+    // 两列各自成为一个滚动区（列内的订阅优先级等小列表仍先吃事件），
+    // 页面层在这档宽度下不再接管滚轮。
+    final wideCols = mphContentWidth(context) >= MphBreak.m;
+    Widget colScroll(Widget child) => Scrollbar(
+      thickness: 6,
+      radius: const Radius.circular(3),
+      child: MphWheelScroll(step: 40, child: child),
+    );
     final body = LayoutBuilder(
       builder: (context, box) {
-        if (box.maxWidth < MphBreak.m) {
+        if (!wideCols) {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -1200,14 +1209,16 @@ if ($d.ShowDialog() -eq 'OK') { Write-Output $d.FileName }
         return Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Expanded(child: leftCol),
+            Expanded(child: colScroll(leftCol)),
             const SizedBox(width: MphSpace.md),
-            Expanded(child: rightCol),
+            Expanded(child: colScroll(rightCol)),
           ],
         );
       },
     );
     return MphPage(
+      fill: wideCols,
+      fillBody: wideCols ? body : null,
       header: MphPageHead(
         title: L.t('设置', hant: '設定', en: 'Settings'),
         tag: _dirty
@@ -1231,7 +1242,7 @@ if ($d.ShowDialog() -eq 'OK') { Write-Output $d.FileName }
           ),
         ],
       ),
-      children: [body],
+      children: wideCols ? const [] : [body],
     );
   }
 }

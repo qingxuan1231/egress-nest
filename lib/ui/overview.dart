@@ -133,8 +133,12 @@ class _OverviewState extends State<_Overview> {
     // 用户 2026-12-28 04:29 第 5 条：多实例也要「端口档案内嵌滚动、上面各行固定」——
     // 之前只有单端口走 fill，多实例整页跟着滚，档案区永远做不到固定表头。
     // 多实例给更宽的断点（三卡并排各要 ~380），窗口不够就退回窄窗单列整页滚。
+    // 多实例按「内容宽」判：用户 2026-12-30 要求鼠标放哪就滚哪块，页面本身不
+    // 再整屏滚（以前断点 1200 窗宽，1083 窗就退回整页滚，表现成「同一页有的地方
+    // 局部滚、有的地方整屏滚」）。内容宽 ≥950 就给仪表盘形态。
     final fill =
-        mq.width >= (single ? 1000 : 1200) && mq.height >= (single ? 860 : 900);
+        (single ? mq.width >= 1000 : mphContentWidth(context) >= 950) &&
+        mq.height >= (single ? 860 : 900);
     return MphPage(
       fill: fill,
       fillBody: fill

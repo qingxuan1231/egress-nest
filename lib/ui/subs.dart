@@ -88,7 +88,7 @@ class _SubsPageState extends State<_SubsPage> {
               .toList();
 
     // 宽屏撑满：列表在卡区内部滚动，页面外层不被内容拉长、下面不留大片空白
-    final wide = mphContentWidth(context) >= 1100;
+    final wide = mphContentWidth(context) >= 950;
     final listBody = all.isEmpty
         ? MphStateView(
             kind: MphStateKind.empty,

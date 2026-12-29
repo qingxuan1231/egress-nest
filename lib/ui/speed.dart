@@ -141,7 +141,7 @@ class _SpeedPageState extends State<_SpeedPage> {
         ? _result!.mbps.toStringAsFixed(1)
         : (_running ? liveMbps.toStringAsFixed(1) : '—');
 
-    final wide = mphContentWidth(context) >= 1000;
+    final wide = mphContentWidth(context) >= 950;
 
     final downloadCard = _Section(
       title: L.s('下载测速'),
