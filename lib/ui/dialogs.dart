@@ -11,6 +11,9 @@ Future<void> showInstanceDialog(
       ? await state.pickInstancePort()
       : (port: instance.port, note: '');
   if (!context.mounted) return;
+  // 出站网卡下拉要用：60 秒内复用上次结果，不会每次点开都去跑 netsh
+  await state.refreshNetworkInterfaces();
+  if (!context.mounted) return;
   final nameCtl = TextEditingController(text: instance?.name ?? '');
   final portCtl = TextEditingController(text: '${pick.port}');
   final ctrlCtl = TextEditingController(
@@ -48,6 +51,8 @@ Future<void> showInstanceDialog(
   // 规则来源三档 + 原规则跑哪条订阅（都随档案保存）
   var ruleSource = instance?.ruleSource ?? 'fixed';
   var ruleProfileId = instance?.ruleProfileId ?? '';
+  // 出站网卡：'' = 跟随全局默认，'auto' = 这个口强制不绑，其它 = 网卡名
+  var egressIface = instance?.egressInterface ?? '';
   final lanUserCtl = TextEditingController(text: instance?.lanUser ?? '');
   final lanPassCtl = TextEditingController(text: instance?.lanPass ?? '');
   final intervalCtl = TextEditingController(
@@ -562,6 +567,61 @@ Future<void> showInstanceDialog(
                                 ),
                               ],
                             ),
+                            const SizedBox(height: MphSpace.sm),
+                            // 出站网卡：只决定这个端口从哪块网卡出去，不改分流规则
+                            Row(
+                              children: [
+                                SizedBox(
+                                  width: 130,
+                                  child: Text(
+                                    L.s('出站网卡'),
+                                    style: TextStyle(
+                                      color: kTextFaint,
+                                      fontSize: 11,
+                                    ),
+                                  ),
+                                ),
+                                Expanded(
+                                  child: MphSelect<String>(
+                                    value: egressIface,
+                                    placeholder: L.s('自动'),
+                                    options: [
+                                      MphOption(
+                                        '',
+                                        L.f('跟随全局（{0}）', [
+                                          state.store.egressInterface.isEmpty
+                                              ? L.s('自动')
+                                              : state.store.egressInterface,
+                                        ]),
+                                      ),
+                                      MphOption('auto', L.s('自动（系统路由）')),
+                                      for (final name
+                                          in state.networkInterfaces)
+                                        MphOption(name, name),
+                                      if (egressIface.isNotEmpty &&
+                                          egressIface != 'auto' &&
+                                          !state.networkInterfaces.contains(
+                                            egressIface,
+                                          ))
+                                        MphOption(
+                                          egressIface,
+                                          '${egressIface}${L.s('（未连接）')}',
+                                        ),
+                                    ],
+                                    onChanged: (value) =>
+                                        setLocal(() => egressIface = value),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: MphSpace.xs),
+                            Text(
+                              L.s('只决定这个端口从哪块网卡出去，不改分流规则；选中的网卡启动时不在线会回落成自动，日志里会记一行。'),
+                              style: TextStyle(
+                                color: kTextFaint,
+                                fontSize: MphTextSize.micro,
+                              ),
+                            ),
                           ],
                         ),
                       ),
@@ -600,13 +660,22 @@ Future<void> showInstanceDialog(
                     'node' => pickValue,
                     _ => '',
                   };
+                  // 池子暂时没节点 / 还没选节点：只提醒，不再把整次保存放弃掉。
+                  // 真机坑（2026-12-29）：原来这里直接 return，用户只是想改「规则来源」，
+                  // 也被这条守卫挡住，关掉编辑卡再打开就全是旧值，看着像「改了又回去」。
                   if (ids.isNotEmpty && kind == 'region' && value.isEmpty) {
-                    toast(ctx, L.s('这个池子里没有节点可选，先去订阅页更新订阅'), error: true);
-                    return;
+                    toast(
+                      ctx,
+                      L.s('这个地区池现在没有节点：设置照常保存，等订阅更新后再启动这个口'),
+                      error: true,
+                    );
                   }
                   if (ids.isNotEmpty && kind == 'node' && value.isEmpty) {
-                    toast(ctx, L.s('还没选节点'), error: true);
-                    return;
+                    toast(
+                      ctx,
+                      L.s('还没选节点：设置照常保存，选好节点再启动这个口'),
+                      error: true,
+                    );
                   }
                   try {
                     final interval = int.tryParse(intervalCtl.text.trim()) ?? 0;
@@ -638,6 +707,7 @@ Future<void> showInstanceDialog(
                         ruleDomesticDirect: ruleDomesticDirect,
                         ruleAdBlock: ruleAdBlock,
                         streamRegion: streamRegion,
+                        egressInterface: egressIface,
                       );
                     } else {
                       final created = await state.createInstance(
@@ -664,6 +734,7 @@ Future<void> showInstanceDialog(
                         ruleDomesticDirect: ruleDomesticDirect,
                         ruleAdBlock: ruleAdBlock,
                         streamRegion: streamRegion,
+                        egressInterface: egressIface,
                       );
                       // 新建后把规则来源落库（固定出口是默认值，不必多写一次）
                       if (ruleSource != 'fixed' || ruleProfileId.isNotEmpty) {

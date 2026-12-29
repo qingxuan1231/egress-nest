@@ -3,8 +3,10 @@
 /// 设计约束（对应用户要求）：
 /// - 一条订阅只解析一次，结果缓存在内存里，所有端口档案共用同一份节点池；
 /// - 每个节点都记着它来自哪条订阅，界面上要能看出来；
-/// - 跨订阅去重按「协议 + 服务器 + 端口 + 凭据」判定，重复时保留延迟更低的那条，
-///   延迟都没测过就按订阅优先级保留前面的；
+/// - 跨订阅去重按「协议 + 服务器 + 端口 + 凭据 + 入口区分位」判定，重复时保留延迟更低
+///   的那条，延迟都没测过就按订阅优先级保留前面的。入口区分位 = SNI / 传输方式 / 路径 /
+///   Host——同一台机器上共用 IP 的多个 SNI 入口、CDN 上不同路径的入口是真能出不同线路的
+///   独立节点，不能当重复删掉（用户 2026-12-29：「万一是不同的节点」）；
 /// - 解析不了（不是 Clash YAML、还没更新过）就明确报出来，不假装有节点。
 library;
 
@@ -180,6 +182,30 @@ String regionOf(String nodeName) {
 bool _isShortCode(String word) =>
     word.length <= 2 && RegExp(r'^[a-z]+$').hasMatch(word);
 
+/// 顺着 key 链往下取，遇到非 Map 或缺 key 就返回 null（不抛异常）
+dynamic _dig(dynamic node, List<String> keys) {
+  dynamic current = node;
+  for (final key in keys) {
+    if (current is Map && current.containsKey(key)) {
+      current = current[key];
+    } else {
+      return null;
+    }
+  }
+  return current;
+}
+
+/// 取第一个非空值并统一小写（去重 key 用，大小写不同不算不同入口）
+String _pick(List<dynamic> values) {
+  for (final value in values) {
+    if (value == null) continue;
+    final text = value is String ? value.trim() : '$value'.trim();
+    if (text.isEmpty) continue;
+    return text.toLowerCase();
+  }
+  return '';
+}
+
 /// 池子里的一个节点
 class PoolNode {
   PoolNode({
@@ -211,7 +237,36 @@ class PoolNode {
   String get dedupeKey {
     final credential =
         '${raw['uuid'] ?? raw['password'] ?? raw['auth'] ?? raw['psk'] ?? ''}';
-    return '${type.toLowerCase()}|$server|$port|$credential';
+    return '${type.toLowerCase()}|$server|$port|$credential|$_entrySig';
+  }
+
+  /// 入口区分位：同一个服务器 / 端口 / 凭据也可能不是同一个入口。
+  /// 共用 IP 的多 SNI 入口、CDN 上不同路径、不同 Host、ws / grpc 不同传输，
+  /// 都可能连到不同后端或走不同线路，这些差异必须进 key，否则会被当重复删掉。
+  String get _entrySig {
+    final sni = _pick([
+      raw['sni'],
+      raw['servername'],
+      _dig(raw, ['tls-opts', 'sni']),
+      _dig(raw, ['reality-opts', 'server-name']),
+    ]);
+    final network = _pick([raw['network'], _dig(raw, ['tls-opts', 'network'])]);
+    final path = _pick([
+      raw['ws-path'],
+      raw['grpc-service-name'],
+      _dig(raw, ['ws-opts', 'path']),
+      _dig(raw, ['http-opts', 'path']),
+      _dig(raw, ['h2-opts', 'path']),
+    ]);
+    final host = _pick([
+      raw['host'],
+      _dig(raw, ['ws-opts', 'headers', 'Host']),
+      _dig(raw, ['ws-opts', 'headers', 'host']),
+      _dig(raw, ['http-opts', 'headers', 'Host']),
+      _dig(raw, ['http-opts', 'headers', 'host']),
+      _dig(raw, ['h2-opts', 'host']),
+    ]);
+    return 'sni=$sni|net=$network|path=$path|host=$host';
   }
 
   bool get usable => delay > 0;

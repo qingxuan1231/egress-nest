@@ -32,6 +32,8 @@ class _SettingsPageState extends State<_SettingsPage> {
     _pacCtl.addListener(_onDraftChanged);
     // 自启状态以注册表为准，进页面就对一次（可能被外部工具改过）
     widget.state.refreshAppAutoStart();
+    // 网卡列表只在进页面时扫一次（60 秒内复用），不挂在每帧上
+    widget.state.refreshNetworkInterfaces();
     _probeStatus();
   }
 
@@ -802,6 +804,67 @@ if ($d.ShowDialog() -eq 'OK') { Write-Output $d.FileName }
               ),
             ),
           ],
+        ),
+        const SizedBox(height: MphSpace.s6),
+        // 出站网卡（全局默认）：只决定「从哪块网卡出去」，不改分流规则。
+        // 端口档案里可以另设网卡压过这里（见编辑端口档案对话框）。
+        MphRow(
+          children: [
+            SizedBox(
+              width: 84,
+              child: Text(
+                L.s('出站网卡'),
+                style: TextStyle(color: kText, fontSize: MphTextSize.body),
+              ),
+            ),
+            SizedBox(
+              width: 190,
+              child: MphSelect<String>(
+                value: state.store.egressInterface,
+                dense: true,
+                options: [
+                  MphOption('', L.s('自动（系统路由）')),
+                  for (final name in state.networkInterfaces)
+                    MphOption(name, name),
+                  if (state.store.egressInterface.isNotEmpty &&
+                      !state.networkInterfaces.contains(
+                        state.store.egressInterface,
+                      ))
+                    MphOption(
+                      state.store.egressInterface,
+                      '${state.store.egressInterface}${L.s('（未连接）')}',
+                    ),
+                ],
+                onChanged: (value) async {
+                  await state.saveEgressInterface(value);
+                  if (context.mounted) {
+                    toast(
+                      context,
+                      value.isEmpty
+                          ? L.s('出站网卡已设为自动（系统路由）')
+                          : L.f('出站网卡已设为「{0}」，重启端口后生效', [value]),
+                    );
+                  }
+                },
+              ),
+            ),
+            const SizedBox(width: MphSpace.s6),
+            TextButton(
+              onPressed: () async {
+                await state.refreshNetworkInterfaces(force: true);
+                if (context.mounted) toast(context, L.s('网卡列表已刷新'));
+              },
+              child: Text(
+                L.s('刷新'),
+                style: TextStyle(color: kTextDim, fontSize: MphTextSize.micro),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: MphSpace.xs),
+        Text(
+          L.s('只影响「从哪块网卡出去」，不改分流规则、不影响 PAC / 系统代理；端口档案里另设的网卡优先于这里的默认。'),
+          style: TextStyle(color: kTextFaint, fontSize: MphTextSize.micro),
         ),
         const SizedBox(height: MphSpace.s6),
         MphRow(

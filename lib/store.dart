@@ -118,6 +118,16 @@ class AppStore {
   final List<String> deletedSubs = [];
   int singlePort = kDefaultSinglePort;
 
+  /// 一次性端口迁移标记（落盘 settings.migrated.*）。
+  ///
+  /// 用户 2026-12-29 报：「改了端口设置，启动之后又改回去了」。原因是
+  /// 冷启动时每次都无条件跑两件事：把第一个档案的 17890 挪去兼容口 7897、
+  /// 把每个档案的控制口强行重算成「端口 + 1000」。用户手填过的值就这样被
+  /// 系统按老规则覆盖。现在两项迁移各只做一次，做完打标记，
+  /// 这之后用户写什么就是什么，系统只在真的撞号时才动。
+  bool compatPortMigrated = false;
+  bool ctrlPortAligned = false;
+
   /// 本次启动把「从没改过默认」的老配置从 7890 迁到了新默认口（界面提示用）
   bool singlePortMigrated = false;
   int singlePortMigrationFrom = 0;
@@ -184,6 +194,11 @@ class AppStore {
   String ipv6Mode = 'off';
   bool dnsOverride = false;
   List<String> dnsServers = [];
+
+  /// 出站网卡（全局默认）：写进每份生成配置的顶层 `interface-name`，
+  /// 内核因此只从这块网卡出网。空 = 不写这一行，交给系统路由挑。
+  /// 端口档案里可以另设网卡压过这个默认（见 [Instance.egressInterface]）。
+  String egressInterface = '';
 
   /// 运行模式（对齐 Clash Verge 的「用户模式 / 服务模式」）
   ///
@@ -328,7 +343,8 @@ class AppStore {
             };
           }
         }
-      }      final prefs = raw['nodePrefs'];
+      }
+      final prefs = raw['nodePrefs'];
       if (prefs is Map) {
         nodePrefs.clear();
         for (final entry in prefs.entries) {
@@ -386,6 +402,11 @@ class AppStore {
             ..addAll(order.whereType<String>());
         }
       }
+      final migrated = raw['migrated'];
+      if (migrated is Map) {
+        compatPortMigrated = migrated['compatPort'] == true;
+        ctrlPortAligned = migrated['ctrlPort'] == true;
+      }
       defaultRouteId = (raw['defaultRoute'] ?? '') as String;
       final net = raw['net'];
       if (net is Map) {
@@ -394,6 +415,7 @@ class AppStore {
         ipv6Mode = (v6 == 'on' || v6 == 'dns') ? v6 as String : 'off';
         dnsOverride = net['dnsOverride'] == true;
         runMode = net['runMode'] == 'service' ? 'service' : 'user';
+        egressInterface = ((net['interface'] ?? '') as String).trim();
         final servers = net['dnsServers'];
         if (servers is List) {
           dnsServers
@@ -455,8 +477,8 @@ class AppStore {
           ? 'single'
           : 'multi';
       pacRejectFallback = raw['pacRejectFallback'] == true;
-    egressMutex = raw['egressMutex'] == true;
-    hideTimeoutNodes = raw['hideTimeoutNodes'] == true;
+      egressMutex = raw['egressMutex'] == true;
+      hideTimeoutNodes = raw['hideTimeoutNodes'] == true;
       final sitesMin = raw['sitesIntervalMin'];
       if (sitesMin is num && sitesMin >= 0 && sitesMin <= 24 * 60) {
         sitesIntervalMin = sitesMin.toInt();
@@ -571,8 +593,8 @@ class AppStore {
       'profiles': profiles.map((item) => item.toJson()).toList(),
       'deletedSubs': deletedSubs,
       'routes': routeRules.map((rule) => rule.toJson()).toList(),
-    'profileRules': profileRules,
-    'profilePicks': profilePicks,
+      'profileRules': profileRules,
+      'profilePicks': profilePicks,
       'softwareRules': softwareRules.map((rule) => rule.toJson()).toList(),
       'nodePrefs': {
         for (final entry in nodePrefs.entries) entry.key: entry.value.toJson(),
@@ -588,6 +610,10 @@ class AppStore {
         'cooldown': poolCooldown,
         'order': poolOrder,
       },
+      'migrated': {
+        'compatPort': compatPortMigrated,
+        'ctrlPort': ctrlPortAligned,
+      },
       'defaultRoute': defaultRouteId,
       'net': {
         'tun': tunMode,
@@ -595,6 +621,7 @@ class AppStore {
         'dnsOverride': dnsOverride,
         'dnsServers': dnsServers,
         'runMode': runMode,
+        'interface': egressInterface,
       },
       'autoRefreshMin': autoRefreshMin,
       'silentStart': silentStart,
@@ -602,7 +629,7 @@ class AppStore {
       'speedTargets': speedTargets,
       'activeMode': activeMode,
       'pacRejectFallback': pacRejectFallback,
-    'egressMutex': egressMutex,
+      'egressMutex': egressMutex,
       'hideTimeoutNodes': hideTimeoutNodes,
       'sitesIntervalMin': sitesIntervalMin,
       'nodeProbeIntervalMin': nodeProbeIntervalMin,
@@ -787,7 +814,10 @@ class AppStore {
   }
 
   /// 推荐一个空闲端口：从 [from] 起往上找，跳过实例表里已用的
-  Future<int> suggestFreePort({int from = kMultiPortStart, String? ignoreId}) async {
+  Future<int> suggestFreePort({
+    int from = kMultiPortStart,
+    String? ignoreId,
+  }) async {
     var candidate = from < 1024 ? kMultiPortStart : from;
     for (var i = 0; i < 400; i++) {
       final used = instances.any(
@@ -797,13 +827,17 @@ class AppStore {
       );
       // 控制口是「端口 + 1000」：这个位置的控制口被别人占了，就整格跳过，
       // 否则会出现 17890 配 18891 这种对不上的情况。
-      final paired = candidate + 1000 <= 65535 ? candidate + 1000 : candidate - 1000;
+      final paired = candidate + 1000 <= 65535
+          ? candidate + 1000
+          : candidate - 1000;
       final ctrlTaken = instances.any(
         (inst) =>
             inst.id != ignoreId &&
             (inst.port == paired || inst.ctrlPort == paired),
       );
-      if (!used && !ctrlTaken && await portFree(candidate, ignoreId: ignoreId)) {
+      if (!used &&
+          !ctrlTaken &&
+          await portFree(candidate, ignoreId: ignoreId)) {
         return candidate;
       }
       candidate += 1;
@@ -840,7 +874,8 @@ class AppStore {
   }
 
   /// 端口规则：1024–65535、互不相同、代理端口不能等于控制端口
-  String? validatePorts(int port, int ctrlPort, {String? ignoreId}) {    if (port < 1024 || port > 65535) return '代理端口需在 1024–65535 之间';
+  String? validatePorts(int port, int ctrlPort, {String? ignoreId}) {
+    if (port < 1024 || port > 65535) return '代理端口需在 1024–65535 之间';
     if (ctrlPort < 1024 || ctrlPort > 65535) return '控制端口需在 1024–65535 之间';
     if (port == ctrlPort) return '代理端口与控制端口不能相同';
     for (final inst in instances) {

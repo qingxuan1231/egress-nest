@@ -38,6 +38,18 @@ class _SubsPageState extends State<_SubsPage> {
     );
   }
 
+  /// 编辑订阅：改名字 / 换地址（id 不变，端口绑定不丢）
+  Future<void> _edit(SubProfile item) async {
+    final saved = await showDialog<String>(
+      context: context,
+      builder: (ctx) => _EditSubDialog(state: state, item: item),
+    );
+    if (saved != null && mounted) {
+      setState(() => _error = '');
+      toast(context, L.f('「{0}」已保存', [saved]));
+    }
+  }
+
   Future<void> _run(
     String id,
     Future<void> Function() action,
@@ -120,6 +132,11 @@ class _SubsPageState extends State<_SubsPage> {
                             ),
                           ),
                           MphMenuAction(
+                            L.s('编辑'),
+                            Icons.edit_outlined,
+                            () => _edit(item),
+                          ),
+                          MphMenuAction(
                             L.s('删除'),
                             Icons.delete_outline_rounded,
                             () => _run(
@@ -156,6 +173,7 @@ class _SubsPageState extends State<_SubsPage> {
                             () => state.removeProfile(item.id),
                             _deletedNote(item),
                           ),
+                          onEdit: () => _edit(item),
                         ),
                       ),
                   ],
@@ -221,6 +239,7 @@ class _SubCard extends StatefulWidget {
     required this.onRefresh,
     required this.onUseSingle,
     required this.onRemove,
+    required this.onEdit,
   });
 
   final SubProfile item;
@@ -231,6 +250,7 @@ class _SubCard extends StatefulWidget {
   final Future<void> Function() onRefresh;
   final Future<void> Function() onUseSingle;
   final Future<void> Function() onRemove;
+  final Future<void> Function() onEdit;
 
   @override
   State<_SubCard> createState() => _SubCardState();
@@ -248,6 +268,7 @@ class _SubCardState extends State<_SubCard> {
     final onRefresh = widget.onRefresh;
     final onUseSingle = widget.onUseSingle;
     final onRemove = widget.onRemove;
+    final onEdit = widget.onEdit;
     final updated = item.updatedAt == 0
         ? L.s('还没更新过')
         : L.f('上次更新 {0}', [fmtAgo(item.updatedAt)]);
@@ -340,11 +361,23 @@ class _SubCardState extends State<_SubCard> {
                     opacity: _hovered ? 1 : 0,
                     child: IgnorePointer(
                       ignoring: !_hovered,
-                      child: _IconAction(
-                        icon: Icons.delete_outline_rounded,
-                        tip: L.s('删除'),
-                        enabled: !busy,
-                        onTap: onRemove,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          _IconAction(
+                            icon: Icons.edit_outlined,
+                            tip: L.s('编辑'),
+                            enabled: !busy,
+                            onTap: onEdit,
+                          ),
+                          const SizedBox(width: MphSpace.xs),
+                          _IconAction(
+                            icon: Icons.delete_outline_rounded,
+                            tip: L.s('删除'),
+                            enabled: !busy,
+                            onTap: onRemove,
+                          ),
+                        ],
                       ),
                     ),
                   ),
@@ -653,6 +686,119 @@ class _SubListState extends State<_SubList> {
 }
 
 /// 添加订阅对话框：名称 + 链接/本地路径
+/// 编辑订阅：改名字 / 换地址。id 不变，所以端口绑定、各组选过的节点都还在。
+/// 地址换了会当场按新地址重下一次（失败只标红，旧节点保留）。
+class _EditSubDialog extends StatefulWidget {
+  const _EditSubDialog({required this.state, required this.item});
+
+  final AppState state;
+  final SubProfile item;
+
+  @override
+  State<_EditSubDialog> createState() => _EditSubDialogState();
+}
+
+class _EditSubDialogState extends State<_EditSubDialog> {
+  late final TextEditingController _name = TextEditingController(
+    text: widget.item.name,
+  );
+  late final TextEditingController _source = TextEditingController(
+    text: widget.item.source,
+  );
+  String _error = '';
+  bool _busy = false;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _source.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    final src = _source.text.trim();
+    if (src.isEmpty) {
+      setState(() => _error = L.s('订阅地址不能为空'));
+      return;
+    }
+    if (_name.text.trim().isEmpty) {
+      setState(() => _error = L.s('订阅名不能为空'));
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = '';
+    });
+    try {
+      await widget.state.updateProfile(
+        widget.item.id,
+        name: _name.text,
+        source: src,
+      );
+      if (mounted) Navigator.pop(context, _name.text.trim());
+    } catch (err) {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _error = err is StateError ? err.message : err.toString();
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final changed = _source.text.trim() != widget.item.source;
+    return AlertDialog(
+      title: Text(L.s('编辑订阅')),
+      content: SizedBox(
+        width: 520,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _Field(controller: _name, label: L.s('名称'), hint: L.s('例如 机场A')),
+            const SizedBox(height: MphSpace.md),
+            _Field(
+              controller: _source,
+              label: L.s('订阅链接或本机 YAML 路径'),
+              hint: 'https://… 或 E:\\subs\\a.yaml',
+              error: _error.isEmpty ? null : _error,
+              onChanged: (_) => setState(() {}),
+            ),
+            if (changed) ...[
+              const SizedBox(height: MphSpace.sm),
+              Text(
+                L.s(
+                  '地址换了会按新地址重下一次；端口档案和单端口里绑的是这条订阅本身，不会丢。',
+                ),
+                style: TextStyle(
+                  color: kTextFaint,
+                  fontSize: MphTextSize.micro,
+                ),
+              ),
+            ],
+            if (_busy) ...[
+              const SizedBox(height: MphSpace.sm),
+              MphBusyBar(label: L.s('正在保存并重新下载…')),
+            ],
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: _busy ? null : () => Navigator.pop(context),
+          child: Text(L.s('取消')),
+        ),
+        FilledButton(
+          onPressed: _busy ? null : _submit,
+          child: Text(_busy ? L.s('保存中…') : L.s('保存')),
+        ),
+      ],
+    );
+  }
+}
+
 class _AddSubDialog extends StatefulWidget {
   const _AddSubDialog({required this.state});
 

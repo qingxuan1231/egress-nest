@@ -14,6 +14,7 @@ import 'geodata.dart';
 import 'kernel.dart';
 import 'l10n.dart';
 import 'models.dart';
+import 'net_ifaces.dart';
 import 'net_knock.dart';
 import 'pac.dart';
 import 'platform/app_autostart.dart';
@@ -167,14 +168,56 @@ class AppState extends ChangeNotifier {
         )
       : '';
 
-  /// 全局网络选项（TUN / IPv6 / DNS 覆写）：每次生成配置都现读 store，
+  /// 全局网络选项（TUN / IPv6 / DNS 覆写 / 出站网卡）：每次生成配置都现读 store，
   /// 这样用户在设置页改完、重启实例就一定落到新配置里。
-  NetOptions get netOptions => NetOptions(
+  NetOptions get netOptions => netOptionsFor(null);
+
+  /// 某个端口档案实际生效的网络选项（出站网卡按档案覆盖全局）
+  NetOptions netOptionsFor(Instance? inst) => NetOptions(
     tun: store.tunMode,
     ipv6Mode: store.ipv6Mode,
     dnsOverride: store.dnsOverride,
     dnsServers: store.dnsServers,
+    egressInterface: egressInterfaceFor(inst),
   );
+
+  /// 生效的出站网卡名（空 = 不绑）：档案 auto = 这个口强制不绑；
+  /// 档案有网卡名就用档案的；档案空才跟全局默认。三态解析在 [resolveEgressInterface]。
+  String egressInterfaceFor(Instance? inst) => resolveEgressInterface(
+    inst?.egressInterface ?? '',
+    store.egressInterface,
+  );
+
+  /// 当前可用的出站网卡名（已连接的那些）；界面下拉只列这些
+  List<String> networkInterfaces = const [];
+
+  /// 上一次扫描网卡的时间（毫秒），0 = 还没扫过
+  int _interfacesAt = 0;
+
+  /// 扫描网卡。只在需要时扫（设置页/档案对话打开、或显式点刷新），
+  /// 不挂在每帧上——之前用户投诉过设置页「一直在获取」。
+  Future<List<String>> refreshNetworkInterfaces({bool force = false}) async {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    if (!force &&
+        networkInterfaces.isNotEmpty &&
+        now - _interfacesAt < 60000) {
+      return networkInterfaces;
+    }
+    final found = await listConnectedInterfaces();
+    if (found.isNotEmpty) {
+      networkInterfaces = found;
+      _interfacesAt = now;
+      notifyListeners();
+    }
+    return networkInterfaces;
+  }
+
+  /// 保存全局默认出站网卡（空 = 自动）
+  Future<void> saveEgressInterface(String name) async {
+    store.egressInterface = name.trim();
+    await store.save();
+    notifyListeners();
+  }
 
   /// 保存全局网络选项；返回是否需要重启实例才能生效
   Future<void> saveNetOptions({
@@ -1872,19 +1915,33 @@ class AppState extends ChangeNotifier {
   /// 7897 已被别的程序占着就顺延（继续用原端口），绝不抢。
   Future<void> migrateCompatPort() async {
     if (store.instances.isEmpty) return;
-    if (store.instances.any((i) => i.port == kCompatPort)) return;
+    // 只做一次：做完（或确认不需要做）就打标记，之后用户把第一个端口改成
+    // 17890 也好、改成别的也好，系统都不再插手。
+    if (store.compatPortMigrated) return;
+    if (store.instances.any((i) => i.port == kCompatPort)) {
+      store.compatPortMigrated = true;
+      await store.save();
+      return;
+    }
     final first = store.orderedInstances.first;
-    if (first.port != kMultiPortStart) return;
+    if (first.port != kMultiPortStart) {
+      store.compatPortMigrated = true;
+      await store.save();
+      return;
+    }
     if (!await store.portFree(kCompatPort)) {
       compatPortNote = L.f(
         '兼容口 {0} 已被其它程序占用，已顺延：第一个端口继续用 {1}，新增端口从 {2} 往后排',
         [kCompatPort, first.port, kMultiPortStart],
       );
       _egressLog(compatPortNote);
+      store.compatPortMigrated = true;
+      await store.save();
       return;
     }
     final old = first.port;
     first.port = kCompatPort;
+    store.compatPortMigrated = true;
     await store.save();
     compatPortNote = L.f(
       '第一个端口已从 {0} 换到兼容口 {1}：Moltskin 等本机代理工具能直接扫到这个口（新增端口从 {2} 往后排，不占这个位置）',
@@ -1893,18 +1950,36 @@ class AppState extends ChangeNotifier {
     _egressLog(compatPortNote);
   }
 
-  /// 控制口对齐：一个端口档案的「控制端口」就是「端口 + 1000」（17891 ↔ 18891）。
+  /// 控制口对齐：一个端口档案的「控制端口」默认就是「端口 + 1000」（17891 ↔ 18891）。
   /// 老版本在 7897 继承 18890 之后，从 17890 起的控制口整体错位一格（17890 ↔ 18891），
-  /// 而且新档案还会撞到别人正在用的控制口。冷启动时统一挪回来：代理端口一律不动，
+  /// 而且新档案还会撞到别人正在用的控制口。**只在第一次**统一挪回来：代理端口一律不动，
   /// 只改控制口；撞到已被占用的号就顺延。
+  ///
+  /// 之后（[AppStore.ctrlPortAligned] 已置位）只修真正的撞号，不再按「端口 + 1000」
+  /// 强行重算——否则用户手填的控制端口每次启动都会被改回去（用户 2026-12-29 报）。
   Future<void> alignCtrlPorts() async {
     if (store.instances.isEmpty) return;
+    if (store.ctrlPortAligned) {
+      await _fixCtrlCollisions();
+      return;
+    }
     final ordered = [...store.instances]
       ..sort((a, b) => a.port.compareTo(b.port));
     // 先把所有代理端口占位：控制口绝不能落到别人的代理口上
     final taken = <int>{for (final inst in ordered) inst.port};
     var changed = 0;
     for (final inst in ordered) {
+      // 只收拾两种真问题：老版本那个整体错位一格的号（端口+1001 / 7897 的 18890），
+      // 以及跟别人撞号的。用户自己填过、又不撞号的控制口，一个都不动。
+      final legacyOffByOne =
+          inst.ctrlPort == inst.port + 1001 ||
+          (inst.port == kCompatPort && inst.ctrlPort == 18890);
+      final collide =
+          taken.contains(inst.ctrlPort) || inst.ctrlPort == inst.port;
+      if (!legacyOffByOne && !collide) {
+        taken.add(inst.ctrlPort);
+        continue;
+      }
       var cand = inst.port + 1000;
       if (cand > 65535) cand = inst.port - 1000;
       for (var i = 0; i < 400 && taken.contains(cand); i++) {
@@ -1917,11 +1992,37 @@ class AppState extends ChangeNotifier {
         changed++;
       }
     }
-    if (changed == 0) return;
+    store.ctrlPortAligned = true;
     await store.save();
+    if (changed == 0) return;
     _egressLog(
       '控制端口已按「端口 + 1000」对齐：$changed 个端口档案改了控制口（代理端口未动）',
     );
+  }
+
+  /// 迁移完成后的日常校验：只处理「两个档案控制口相同 / 控制口撞到别人的代理口」。
+  /// 用户自己填的、不撞号的号一律原样保留。
+  Future<void> _fixCtrlCollisions() async {
+    final ports = <int>{for (final inst in store.instances) inst.port};
+    final seen = <int>{};
+    var fixed = 0;
+    for (final inst in store.instances) {
+      var cand = inst.ctrlPort;
+      var guard = 0;
+      while ((seen.contains(cand) || ports.contains(cand)) && guard < 400) {
+        cand += 1;
+        if (cand > 65535) cand = inst.ctrlPort - 400 + guard;
+        guard++;
+      }
+      seen.add(cand);
+      if (cand != inst.ctrlPort) {
+        inst.ctrlPort = cand;
+        fixed++;
+      }
+    }
+    if (fixed == 0) return;
+    await store.save();
+    _egressLog('控制端口撞号：$fixed 个端口档案的控制口顺延到空闲号（代理端口未动）');
   }
 
   /// 新建端口档案时预填的端口：第一个档案用兼容口 7897（被占则顺延到 17890 起），
@@ -1965,6 +2066,7 @@ class AppState extends ChangeNotifier {
     bool? ruleDomesticDirect,
     bool? ruleAdBlock,
     String? streamRegion,
+    String? egressInterface,
   }) async {
     final portError = await store.checkPortConflict(port, ctrlPort);
     if (portError != null) throw StateError(portError);
@@ -1999,6 +2101,7 @@ class AppState extends ChangeNotifier {
       ruleDomesticDirect: ruleDomesticDirect ?? false,
       ruleAdBlock: ruleAdBlock ?? false,
       streamRegion: streamRegion ?? '',
+      egressInterface: (egressInterface ?? '').trim(),
     );
     store.instances.add(inst);
     await store.save();
@@ -2029,12 +2132,15 @@ class AppState extends ChangeNotifier {
     bool? ruleDomesticDirect,
     bool? ruleAdBlock,
     String? streamRegion,
+    String? egressInterface,
   }) async {
     final inst = _lookup(id);
     if (inst == null) throw StateError('实例不存在');
-    if (runtimeOf(id).running || runtimeOf(id).status == InstStatus.starting) {
-      throw StateError('实例正在运行，请先停止再修改');
-    }
+    // 以前这里直接抛「请先停止再修改」，用户改完点保存其实什么都没落库，
+    // 关掉编辑卡再打开就全是旧值（用户 2026-12-29 报「改了又回去」）。
+    // 现在：改动照常落库，正在跑的这个口改完自动重启一次，让新设置真的生效。
+    final wasRunning =
+        runtimeOf(id).running || runtimeOf(id).status == InstStatus.starting;
     final portError = await store.checkPortConflict(
       port,
       ctrlPort,
@@ -2068,10 +2174,20 @@ class AppState extends ChangeNotifier {
       ..ruleDomesticDirect = ruleDomesticDirect ?? inst.ruleDomesticDirect
       ..ruleAdBlock = ruleAdBlock ?? inst.ruleAdBlock
       ..streamRegion = streamRegion ?? inst.streamRegion
+      ..egressInterface = (egressInterface ?? inst.egressInterface).trim()
       ..updatedAt = DateTime.now().millisecondsSinceEpoch;
     runtimeOf(id).pool.reset();
     await store.save();
     notifyListeners();
+    if (wasRunning) {
+      // 端口 / 选择方式 / 规则来源这些改完不重启是不会生效的，别让界面写着新设置、
+      // 内核还在旧配置上跑。重启失败就把原因记下来，不吞掉。
+      try {
+        await restartInstance(id);
+      } catch (err) {
+        _egressLog('改完设置后重启 ${inst.name} 失败：${_errText(err)}');
+      }
+    }
   }
 
   /// 改多端口档案的「规则来源」三档：fixed（固定出口，默认）/ original（原规则）/ custom（自定义规则集）
@@ -2594,9 +2710,16 @@ class AppState extends ChangeNotifier {
     if (threshold != null) store.poolThreshold = threshold.clamp(100, 20000);
     if (cooldown != null) store.poolCooldown = cooldown.clamp(0, 3600);
     if (order != null) {
+      // 先把新顺序抄一份再清空：调用方可能直接传 store.poolOrder 自己
+      // （设置页「保存并重建池」就是这样），原地 clear 会把源列表一起清空，
+      // 结果 poolOrder 变空、界面退回订阅自然顺序 = 用户看到的「排序又回原样」。
+      final next = <String>[
+        for (final id in order)
+          if (id.trim().isNotEmpty) id.trim(),
+      ];
       store.poolOrder
         ..clear()
-        ..addAll(order.where((id) => id.isNotEmpty));
+        ..addAll(next);
     }
     await store.save();
     await refreshPool();
@@ -2917,6 +3040,25 @@ if (\$p.CommandLine -like '*instances*$instId*') {
         throw StateError(await _occupiedHint(inst.ctrlPort, control: true));
       }
 
+      // 出站网卡：档案/全局指定的网卡此刻不在线就回落自动；
+      // 内核绑一块不存在的网卡会一直拨不出去，用户看到的就是「端口自己停了」。
+      var net = netOptionsFor(inst);
+      final wantedIface = net.egressInterface.trim();
+      if (wantedIface.isNotEmpty) {
+        final up = await listConnectedInterfaces();
+        if (up.isNotEmpty && !up.contains(wantedIface)) {
+          net = NetOptions(
+            tun: net.tun,
+            ipv6Mode: net.ipv6Mode,
+            dnsOverride: net.dnsOverride,
+            dnsServers: net.dnsServers,
+          );
+          _egressLog(
+            'profile= 出站网卡「」不在线（当前在线：），本次回落自动',
+          );
+        }
+      }
+
       final dir = p.join(store.instancesDir, id);
       Directory(p.join(dir, 'providers')).createSync(recursive: true);
 
@@ -2971,7 +3113,7 @@ if (\$p.CommandLine -like '*instances*$instId*') {
                 ? const {}
                 : (store.profilePicks[profile.id] ?? const <String, String>{}),
             processRules: processRules,
-            net: netOptions,
+            net: net,
           );
           if (!res.ok) {
             // 没有可用节点才是「不能启动」（否则就是拒绝所有连接，等于没网）
@@ -3003,7 +3145,7 @@ if (\$p.CommandLine -like '*instances*$instId*') {
           } else if (fallbackSource.startsWith('http')) {
             provider = ProviderSpec.http(fallbackSource);
           }
-          configText = buildConfig(inst, provider, netOptions);
+          configText = buildConfig(inst, provider, net);
           singleRuleNote = pkg.error.isNotEmpty
               ? '规则来源：订阅没有可用本地副本（${pkg.error}），已回退本应用全局规则'
               : '规则来源：订阅「${profile?.name ?? ''}」里没有 rules / 策略组，已回退本应用全局规则';
@@ -3041,7 +3183,7 @@ if (\$p.CommandLine -like '*instances*$instId*') {
             adBlock: inst.usesCustomRules && inst.ruleAdBlock,
             streamRegion: inst.usesCustomRules ? inst.streamRegion : '',
           ),
-          net: netOptions,
+          net: net,
         );
       } else {
         ProviderSpec? provider;
@@ -3062,7 +3204,7 @@ if (\$p.CommandLine -like '*instances*$instId*') {
             provider = ProviderSpec.file('./providers/source.yaml');
           }
         }
-        configText = buildConfig(inst, provider, netOptions);
+        configText = buildConfig(inst, provider, net);
       }
 
       final configPath = p.join(dir, 'config.yaml');
@@ -3971,6 +4113,77 @@ if (\$p.CommandLine -like '*instances*$instId*') {
     await store.save();
     await refreshPool();
     notifyListeners();
+  }
+
+  /// 编辑订阅：只改名字 / 换地址，id 不变，端口绑定与「各组选过节点」的记忆都保留。
+  ///
+  /// 换地址时的连带处理（不许静默把端口绑坏）：
+  /// - 端口档案里按地址字符串记的旧模式 `subscription` 一起换成新地址
+  /// - 单端口当前订阅、单端口历史列表里的旧地址一起换掉
+  /// - 当场按新地址重下一次；失败只在卡片标红并保留旧节点，不删配置
+  Future<void> updateProfile(
+    String id, {
+    required String name,
+    required String source,
+  }) async {
+    SubProfile? profile;
+    for (final item in store.profiles) {
+      if (item.id == id) profile = item;
+    }
+    if (profile == null) throw StateError('订阅不存在');
+    final newName = name.trim();
+    final newSource = source.trim();
+    if (newName.isEmpty) throw StateError('订阅名不能为空');
+    if (newSource.isEmpty) throw StateError('订阅地址不能为空');
+    final remote =
+        newSource.startsWith('http://') || newSource.startsWith('https://');
+    if (!remote &&
+        localYamlFor(newSource) == null &&
+        !File(_resolveSubPath(newSource)).existsSync()) {
+      throw StateError('本地文件不存在：$newSource');
+    }
+    final sourceChanged = newSource != profile.source;
+    if (sourceChanged) {
+      final dup = store.profiles
+          .where((item) => item.id != id && item.source == newSource)
+          .toList();
+      if (dup.isNotEmpty) {
+        throw StateError('「${dup.first.name}」已经在库里用这个地址了');
+      }
+    }
+    final oldSource = profile.source;
+    profile
+      ..name = newName
+      ..source = newSource;
+    if (sourceChanged) _retargetProfileSource(oldSource, newSource);
+    await store.save();
+    await refreshPool();
+    notifyListeners();
+    if (sourceChanged) {
+      try {
+        await refreshProfile(id);
+      } catch (_) {
+        // 失败原因已写进 lastError（卡片标红、旧节点保留），这里不再往上抛
+      }
+    }
+  }
+
+  /// 订阅地址换了：把各处按「地址字符串」记的引用一起换掉
+  void _retargetProfileSource(String oldSource, String newSource) {
+    if (oldSource == newSource) return;
+    for (final inst in store.instances) {
+      if (inst.subscription.trim() == oldSource) inst.subscription = newSource;
+    }
+    if (store.singleSubscription.trim() == oldSource) {
+      store.singleSubscription = newSource;
+    }
+    for (var i = 0; i < store.singleSubscriptions.length; i++) {
+      if (store.singleSubscriptions[i] == oldSource) {
+        store.singleSubscriptions[i] = newSource;
+      }
+    }
+    // 新地址以前被删过：撤掉墓碑，别让下次启动又把「改过来的订阅」当成陌生来源
+    store.deletedSubs.remove(newSource);
   }
 
   // ------------------------------------------------------------ 配置导出 / 导入 / 回滚

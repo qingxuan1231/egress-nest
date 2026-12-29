@@ -37,6 +37,7 @@ class NetOptions {
     this.ipv6Mode = 'off',
     this.dnsOverride = false,
     this.dnsServers = const [],
+    this.egressInterface = '',
   });
 
   /// 虚拟网卡模式（默认关，与 Clash Verge / FlClash 抢占，只能由用户显式打开）
@@ -47,6 +48,17 @@ class NetOptions {
 
   final bool dnsOverride;
   final List<String> dnsServers;
+
+  /// 出站网卡名（空 = 不绑，系统路由自己挑）。非空就写进顶层 `interface-name`，
+  /// 内核的每一次拨号都只从这块网卡出去；只影响出口路径，不碰分流规则。
+  final String egressInterface;
+
+  /// 顶层出站网卡；空就整行不出现（与之前的配置完全一致）
+  List<String> egressLines() {
+    final name = egressInterface.trim();
+    if (name.isEmpty) return const [];
+    return ['interface-name: ${_q(name)}'];
+  }
 
   bool get ipv6 => ipv6Mode == 'on' || ipv6Mode == 'dns';
   bool get dnsIpv6 => ipv6Mode == 'on';
@@ -99,6 +111,7 @@ String buildConfig(
     'mixed-port: ${inst.port}',
     'allow-lan: false',
     'bind-address: 127.0.0.1',
+    ...net.egressLines(),
     'mode: ${inst.mode.isEmpty ? 'rule' : inst.mode}',
     'log-level: warning',
     'ipv6: ${net.ipv6}',
@@ -219,6 +232,7 @@ String buildPoolConfig(
     'mixed-port: ${inst.port}',
     'allow-lan: ${inst.allowLan}',
     'bind-address: ${inst.allowLan ? '0.0.0.0' : '127.0.0.1'}',
+    ...net.egressLines(),
     'mode: ${inst.mode.isEmpty ? 'rule' : inst.mode}',
     'log-level: warning',
     'ipv6: ${net.ipv6}',
@@ -503,6 +517,7 @@ PackageConfigResult buildPackageConfig(
     'mixed-port: ${inst.port}',
     'allow-lan: ${inst.allowLan}',
     'bind-address: ${inst.allowLan ? '0.0.0.0' : '127.0.0.1'}',
+    ...net.egressLines(),
     'mode: ${inst.mode.isEmpty ? 'rule' : inst.mode}',
     'log-level: warning',
     'ipv6: ${net.ipv6}',
@@ -618,7 +633,8 @@ PackageConfigResult buildPackageConfig(
       }
     }
     final useProviders = group['use'];
-    final includeAll = group['include-all'] == true || group['include-all-proxies'] == true;
+    final includeAll =
+        group['include-all'] == true || group['include-all-proxies'] == true;
     if (includeAll || (useProviders is List && useProviders.isNotEmpty)) {
       for (final node in nodeNames) {
         add(node);
@@ -643,12 +659,16 @@ PackageConfigResult buildPackageConfig(
     groupBlock.add('    type: $type');
     if (group['url'] is String && '${group['url']}'.isNotEmpty) {
       groupBlock.add('    url: ${_q('${group['url']}')}');
-    } else if (type == 'url-test' || type == 'fallback' || type == 'load-balance') {
+    } else if (type == 'url-test' ||
+        type == 'fallback' ||
+        type == 'load-balance') {
       groupBlock.add('    url: $kHealthUrl');
     }
     if (group['interval'] is num) {
       groupBlock.add('    interval: ${(group['interval'] as num).toInt()}');
-    } else if (type == 'url-test' || type == 'fallback' || type == 'load-balance') {
+    } else if (type == 'url-test' ||
+        type == 'fallback' ||
+        type == 'load-balance') {
       groupBlock.add('    interval: 300');
     }
     if (group['tolerance'] is num) {
@@ -686,7 +706,13 @@ PackageConfigResult buildPackageConfig(
   lines.add('');
 
   // 规则集：原样写回；本地文件型规则集找不到文件的，跳过并连同引用它的 RULE-SET 一起报出来
-  final validTargets = {...nodeNames, ...emittedGroups, 'DIRECT', 'REJECT', 'PASS'};
+  final validTargets = {
+    ...nodeNames,
+    ...emittedGroups,
+    'DIRECT',
+    'REJECT',
+    'PASS',
+  };
   final providerBlock = <String>[];
   final droppedProviders = <String>{};
   pkg.ruleProviders.forEach((key, value) {
@@ -755,7 +781,9 @@ PackageConfigResult buildPackageConfig(
     if (name.isEmpty) continue;
     ruleLines.add('  - PROCESS-NAME,${_q(name)},$fallbackGroup');
   }
-  final hasMatch = pkg.rules.any((rule) => rule.trim().toUpperCase().startsWith('MATCH'));
+  final hasMatch = pkg.rules.any(
+    (rule) => rule.trim().toUpperCase().startsWith('MATCH'),
+  );
   if (!hasMatch) {
     ruleLines.add('  - MATCH,$fallbackGroup');
   }
@@ -764,7 +792,9 @@ PackageConfigResult buildPackageConfig(
   lines.add('');
 
   if (replaced > 0 || dropped > 0) {
-    problems.add('订阅规则共 ${pkg.rules.length} 条：$replaced 条目标被改指主组、$dropped 条被跳过');
+    problems.add(
+      '订阅规则共 ${pkg.rules.length} 条：$replaced 条目标被改指主组、$dropped 条被跳过',
+    );
   }
   return PackageConfigResult(lines.join('\n'), problems);
 }

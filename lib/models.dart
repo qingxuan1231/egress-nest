@@ -29,6 +29,7 @@ class Instance {
     this.streamRegion = '',
     this.ruleSource = 'fixed',
     this.ruleProfileId = '',
+    this.egressInterface = '',
     int? createdAt,
     int? updatedAt,
   }) : poolIds = poolIds ?? <String>[],
@@ -92,6 +93,13 @@ class Instance {
   /// ruleSource=original 时跑哪条订阅的整包（空 = 用本口 poolIds 的第一条）
   String ruleProfileId;
 
+  /// 出站网卡（写进内核配置顶层 interface-name，决定「从哪块网卡出去」）
+  ///
+  /// - 空：跟随设置页的全局默认
+  /// - `auto`：这个口强制不绑，由系统路由挑（用来压过全局默认）
+  /// - 其它：网卡名（Windows 适配器名，例如「以太网」「WLAN 2」）
+  String egressInterface;
+
   bool get usesOriginalRules => ruleSource == 'original';
   bool get usesCustomRules => ruleSource == 'custom';
 
@@ -128,6 +136,7 @@ class Instance {
     String? streamRegion,
     String? ruleSource,
     String? ruleProfileId,
+    String? egressInterface,
   }) {
     return Instance(
       id: id,
@@ -155,6 +164,7 @@ class Instance {
       streamRegion: streamRegion ?? this.streamRegion,
       ruleSource: ruleSource ?? this.ruleSource,
       ruleProfileId: ruleProfileId ?? this.ruleProfileId,
+      egressInterface: egressInterface ?? this.egressInterface,
       createdAt: createdAt,
       updatedAt: DateTime.now().millisecondsSinceEpoch,
     );
@@ -186,6 +196,7 @@ class Instance {
     'streamRegion': streamRegion,
     'ruleSource': ruleSource,
     'ruleProfileId': ruleProfileId,
+    'egressInterface': egressInterface,
     'createdAt': createdAt,
     'updatedAt': updatedAt,
   };
@@ -218,6 +229,7 @@ class Instance {
     streamRegion: (json['streamRegion'] ?? '') as String,
     ruleSource: (json['ruleSource'] ?? 'fixed') as String,
     ruleProfileId: (json['ruleProfileId'] ?? '') as String,
+    egressInterface: (json['egressInterface'] ?? '') as String,
     createdAt: (json['createdAt'] as num?)?.toInt(),
     updatedAt: (json['updatedAt'] as num?)?.toInt(),
   );
@@ -723,7 +735,6 @@ class PoolRuntime {
     cooldownUntil = 0;
   }
 }
-
 
 /// 地区命名口径（2026-12-27 定版）：台湾统一写「台湾」/ Taiwan。
 /// 订阅原始节点名里若带「中华民国」/「Republic of China」，只在显示层替换，

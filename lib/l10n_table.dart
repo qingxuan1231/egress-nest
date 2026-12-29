@@ -538,6 +538,8 @@ const Map<String, String> kL10nEn = {
   "站点连通性": "Site reachability",
   "找不到文件，检查路径是否还存在": "File not found — check the path",
   "这个池子里没有节点可选，先去订阅页更新订阅": "No nodes in this pool — update the subscription first",
+  "这个地区池现在没有节点：设置照常保存，等订阅更新后再启动这个口": "No nodes in this region pool right now — your settings are still saved; start this port after updating the subscription",
+  "还没选节点：设置照常保存，选好节点再启动这个口": "No node picked yet — your settings are still saved; start this port after picking one",
   "这个地址已经在预设里了": "That URL is already a preset",
   "这个端口还没启动": "This port is not started",
   "这个端口走哪条线路": "Which route this port takes",
@@ -660,6 +662,19 @@ const Map<String, String> kL10nEn = {
   "节点延迟＝到节点服务器 TCP 敲门（单位 ms，不打站点，与路由器后台同量级）": "Node latency = a TCP handshake to the node server (ms; no site request, same magnitude as your router UI)",
   "还没有订阅：到「订阅」页添加（粘贴链接或填本地 YAML），这里只负责选哪个订阅跑": "No subscription yet: add one on the Subscriptions page (paste a link or a local YAML) — this page only picks which one to run",
 
+  "出站网卡": "Outbound interface",
+  "自动（系统路由）": "Auto (system routing)",
+  "（未连接）": " (disconnected)",
+  "网卡列表已刷新": "Interface list refreshed",
+  "出站网卡已设为自动（系统路由）": "Outbound interface set to auto (system routing)",
+  "只影响「从哪块网卡出去」，不改分流规则、不影响 PAC / 系统代理；端口档案里另设的网卡优先于这里的默认。": "Only decides which adapter traffic leaves from; it does not change routing rules and does not touch PAC or the system proxy. An interface set on a port profile overrides this default.",
+  "只决定这个端口从哪块网卡出去，不改分流规则；选中的网卡启动时不在线会回落成自动，日志里会记一行。": "Only decides which adapter this port leaves from; rules are untouched. If the chosen adapter is offline at start it falls back to auto and a line is written to the log.",
+  "编辑订阅": "Edit subscription",
+  "订阅名不能为空": "Subscription name cannot be empty",
+  "订阅地址不能为空": "Subscription URL cannot be empty",
+  "地址换了会按新地址重下一次；端口档案和单端口里绑的是这条订阅本身，不会丢。": "Changing the URL re-downloads it right away; ports and single mode stay bound to this subscription, so nothing is lost.",
+  "保存中…": "Saving…",
+  "正在保存并重新下载…": "Saving and re-downloading…",
 };
 
 /// 简中 → 繁中（只记和简中不同的）
@@ -1221,6 +1236,8 @@ const Map<String, String> kL10nHant = {
   "站点连通性": "站點連通性",
   "找不到文件，检查路径是否还存在": "找不到文件，檢查路徑是否還存在",
   "这个池子里没有节点可选，先去订阅页更新订阅": "這個池子里沒有節點可選，先去訂閱頁更新訂閱",
+  "这个地区池现在没有节点：设置照常保存，等订阅更新后再启动这个口": "這個地區池現在沒有節點：設置照常保存，等訂閱更新後再啟動這個口",
+  "还没选节点：设置照常保存，选好节点再启动这个口": "還沒選節點：設置照常保存，選好節點再啟動這個口",
   "这个地址已经在预设里了": "這個地址已經在預設里了",
   "这个端口还没启动": "這個端口還沒啟動",
   "这个端口走哪条线路": "這個端口走哪條線路",
@@ -1339,6 +1356,19 @@ const Map<String, String> kL10nHant = {
   "节点延迟＝到节点服务器 TCP 敲门（单位 ms，不打站点，与路由器后台同量级）": "節點延遲＝到節點伺服器 TCP 敲門（單位 ms，不打站點，與路由器後台同量級）",
   "还没有订阅：到「订阅」页添加（粘贴链接或填本地 YAML），这里只负责选哪个订阅跑": "還沒有訂閱：到「訂閱」頁新增（貼上連結或填本機 YAML），這裡只負責選哪個訂閱跑",
 
+  "出站网卡": "出站網卡",
+  "自动（系统路由）": "自動（系統路由）",
+  "（未连接）": "（未連線）",
+  "网卡列表已刷新": "網卡清單已重新整理",
+  "出站网卡已设为自动（系统路由）": "出站網卡已設為自動（系統路由）",
+  "只影响「从哪块网卡出去」，不改分流规则、不影响 PAC / 系统代理；端口档案里另设的网卡优先于这里的默认。": "只影響「從哪塊網卡出去」，不改分流規則、不影響 PAC / 系統代理；連接埠檔案裡另設的網卡優先於這裡的預設。",
+  "只决定这个端口从哪块网卡出去，不改分流规则；选中的网卡启动时不在线会回落成自动，日志里会记一行。": "只決定這個連接埠從哪塊網卡出去，不改分流規則；選中的網卡啟動時不在線會回落成自動，日誌裡會記一行。",
+  "编辑订阅": "編輯訂閱",
+  "订阅名不能为空": "訂閱名不能為空",
+  "订阅地址不能为空": "訂閱位址不能為空",
+  "保存中…": "儲存中…",
+  "地址换了会按新地址重下一次；端口档案和单端口里绑的是这条订阅本身，不会丢。": "位址換了會按新位址重新下載一次；連接埠檔案和單埠裡綁的是這條訂閱本身，不會丟。",
+  "正在保存并重新下载…": "正在儲存並重新下載…",
 };
 /// 简中模板（带 {0} 占位）→ 英文
 const Map<String, String> kL10nEnTpl = {
@@ -1488,6 +1518,9 @@ const Map<String, String> kL10nEnTpl = {
   "已删除「{0}」，重启后不会再出现": "Deleted 「{0}」; it will not come back after restart",
   "已删除「{0}」，重启后不会再出现；{1} 仍绑着这个地址，要换订阅去端口档案": "Deleted 「{0}」; it will not come back after restart. {1} still binds this address — change the subscription in that port profile.",
   "托盘：图标悬停显示上下行速率，右键菜单可「启动这个端口 / 停止这个端口 / 显示窗口 / 退出」，单击或双击图标同样能把窗口叫回来。\n全局快捷键：Ctrl+Alt+S 启动这个端口（{0}）、Ctrl+Alt+X 停止这个端口（{1}）、{2} 显示窗口（{3}）。\n{4}Mica / Acrylic 材质：需要 Win11 DWM 接口，本轮先保留现成自绘标题栏，后续单独接入，不迁移整套 fluent_ui。": "Tray: hover the icon to see up/down rates; the right-click menu has Start this port / Stop this port / Show window / Quit, and a single or double click brings the window back.\nGlobal hotkeys: Ctrl+Alt+S start this port ({0}), Ctrl+Alt+X stop this port ({1}), {2} show window ({3}).\n{4}Mica / Acrylic needs the Win11 DWM API; this build keeps the custom title bar for now and will wire it up separately instead of migrating to fluent_ui.",
+  "「{0}」已保存": "Saved “{0}”",
+  "跟随全局（{0}）": "Follow global ({0})",
+  "出站网卡已设为「{0}」，重启端口后生效": "Outbound interface set to “{0}”, takes effect after the port restarts",
 };
 
 /// 简中模板（带 {0} 占位）→ 繁中
@@ -1618,4 +1651,7 @@ const Map<String, String> kL10nHantTpl = {
   "已删除「{0}」，重启后不会再出现": "已刪除「{0}」，重啟後不會再出現",
   "已删除「{0}」，重启后不会再出现；{1} 仍绑着这个地址，要换订阅去端口档案": "已刪除「{0}」，重啟後不會再出現；{1} 仍綁著這個地址，要換訂閱請到端口檔案",
   "托盘：图标悬停显示上下行速率，右键菜单可「启动这个端口 / 停止这个端口 / 显示窗口 / 退出」，单击或双击图标同样能把窗口叫回来。\n全局快捷键：Ctrl+Alt+S 启动这个端口（{0}）、Ctrl+Alt+X 停止这个端口（{1}）、{2} 显示窗口（{3}）。\n{4}Mica / Acrylic 材质：需要 Win11 DWM 接口，本轮先保留现成自绘标题栏，后续单独接入，不迁移整套 fluent_ui。": "托盤：圖示懸停顯示上下行速率，右鍵選單可「啟動這個端口 / 停止這個端口 / 顯示視窗 / 退出」，單擊或雙擊圖示同樣能把視窗叫回來。\n全域快捷鍵：Ctrl+Alt+S 啟動這個端口（{0}）、Ctrl+Alt+X 停止這個端口（{1}）、{2} 顯示視窗（{3}）。\n{4}Mica / Acrylic 材質：需要 Win11 DWM 介面，本輪先保留現成自繪標題欄，後續單獨接入，不遷移整套 fluent_ui。",
+  "「{0}」已保存": "「{0}」已儲存",
+  "跟随全局（{0}）": "跟隨全域（{0}）",
+  "出站网卡已设为「{0}」，重启端口后生效": "出站網卡已設為「{0}」，重新啟動連接埠後生效",
 };

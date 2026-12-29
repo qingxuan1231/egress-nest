@@ -17,6 +17,7 @@ class _Field extends StatelessWidget {
     this.keyboardType,
     this.enabled = true,
     this.obscure = false,
+    this.onChanged,
   });
 
   final TextEditingController controller;
@@ -31,6 +32,9 @@ class _Field extends StatelessWidget {
   /// 密码/密钥类输入：显示成圆点（局域网共享认证用）
   final bool obscure;
 
+  /// 输入变化回调（编辑订阅时要即时提示「地址换了」）
+  final ValueChanged<String>? onChanged;
+
   @override
   Widget build(BuildContext context) {
     return Padding(
@@ -41,6 +45,7 @@ class _Field extends StatelessWidget {
         obscureText: obscure,
         keyboardType: keyboardType,
         enabled: enabled,
+        onChanged: onChanged,
         style: TextStyle(color: kText, fontSize: 13),
         decoration: _decoration(label).copyWith(
           hintText: hint,
