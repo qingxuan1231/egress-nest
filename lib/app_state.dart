@@ -2403,7 +2403,13 @@ class AppState extends ChangeNotifier {
         touched = true;
         unawaited(() async {
           try {
-            await setInstancePick(victim.id, 'node', next.name);
+            // 只换内核组里的当前节点，**不改端口的「选择方式」**：
+            // 以前这里调 setInstancePick(victim.id, 'node', …) 把 pickKind 写死成
+            // 单节点并落盘，用户明明选的是地区池，撞一次出口 IP 就被改成单节点、
+            // 改回地区池下次又写回去（2026-12-29 反馈，11 个口里 17892/17894
+            // 都是这么被写坏的，manualNode 为空说明不是用户手选）。
+            // 互斥的语义是「同一个地区池里换下一个节点」，不是替用户改选择方式。
+            await selectNode(victim.id, 'PROXY', next.name, lockManual: false);
             await checkIp(victim.id, silent: true, fast: true);
             final ip = runtimeOf(victim.id).metrics.exitIp;
             _egressLog(
