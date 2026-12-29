@@ -157,6 +157,15 @@ class AppStore {
   /// 打开后只留通的和未测的。落盘，切页/重启不会自己变回去。
   bool hideTimeoutNodes = false;
 
+  /// 第一个端口（兼容口 7897）的卡片收起成一条：只留端口名和出口 IP。
+  /// 开关放在「本地端口」卡的运行中/连接那一行，落盘，重启不会自己展开。
+  /// 用户 2026-12-30：默认就是收起的，要看整张卡再点「打开」。
+  bool firstPortCollapsed = true;
+
+  /// 「站点连通性」用哪个端口测（实例 id；空 = 第一个端口）。
+  /// 用户 2026-12-29 要求：默认用第一个端口的出口，也可以自己选别的口。
+  String sitesPortId = '';
+
   /// 「站点连通性」自动检测周期（分钟；0 = 不自动）。
   /// 必须落盘：用户 2026-12-28 报「设成别的间隔，重开客户端又变回 1 分钟」，
   /// 以前这个值只挂在内存里，重启就回默认。
@@ -479,6 +488,8 @@ class AppStore {
       pacRejectFallback = raw['pacRejectFallback'] == true;
       egressMutex = raw['egressMutex'] == true;
       hideTimeoutNodes = raw['hideTimeoutNodes'] == true;
+      firstPortCollapsed = raw['firstPortCollapsed'] != false;
+      sitesPortId = '${raw['sitesPortId'] ?? ''}';
       final sitesMin = raw['sitesIntervalMin'];
       if (sitesMin is num && sitesMin >= 0 && sitesMin <= 24 * 60) {
         sitesIntervalMin = sitesMin.toInt();
@@ -631,6 +642,8 @@ class AppStore {
       'pacRejectFallback': pacRejectFallback,
       'egressMutex': egressMutex,
       'hideTimeoutNodes': hideTimeoutNodes,
+      'firstPortCollapsed': firstPortCollapsed,
+      'sitesPortId': sitesPortId,
       'sitesIntervalMin': sitesIntervalMin,
       'nodeProbeIntervalMin': nodeProbeIntervalMin,
       'single': {

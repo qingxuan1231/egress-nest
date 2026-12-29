@@ -95,7 +95,8 @@ Future<void> showInstanceDialog(
               width: 600,
               child: Form(
                 key: formKey,
-                child: SingleChildScrollView(
+                child: MphWheelScroll(
+                  step: 40,
                   // 顶上留 8px 给浮动标签（否则第一行的「端口 / 控制端口」会被视口切掉半截），
                   // 右边留 14px 给滚动条——不留这两块滚动条会压在输入框和按钮上。
                   padding: const EdgeInsets.only(top: 8, right: 14),
@@ -269,7 +270,9 @@ Future<void> showInstanceDialog(
                             color: kTextDim,
                           ),
                           label: Text(
-                            pickValue.isEmpty ? L.s('选择节点（可搜索）') : taiwanSafe(pickValue),
+                            pickValue.isEmpty
+                                ? L.s('选择节点（可搜索）')
+                                : taiwanSafe(pickValue),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
@@ -308,7 +311,8 @@ Future<void> showInstanceDialog(
                           _PickKindChip(
                             label: L.s('原规则（订阅策略组）'),
                             active: ruleSource == 'original',
-                            onTap: () => setLocal(() => ruleSource = 'original'),
+                            onTap: () =>
+                                setLocal(() => ruleSource = 'original'),
                           ),
                           _PickKindChip(
                             label: L.s('自定义规则集'),
@@ -357,7 +361,9 @@ Future<void> showInstanceDialog(
                             final pkg = state.packageOfProfile(picked);
                             if (pkg.ok && !pkg.hasRules) {
                               return Padding(
-                                padding: const EdgeInsets.only(top: MphSpace.xs),
+                                padding: const EdgeInsets.only(
+                                  top: MphSpace.xs,
+                                ),
                                 child: Text(
                                   L.s('这条订阅没有 rules，原规则模式起不来'),
                                   style: TextStyle(
@@ -457,7 +463,11 @@ Future<void> showInstanceDialog(
                             ),
                             const SizedBox(height: MphSpace.xs),
                             Text(
-                              L.f('留 0 用全局值（{0}s / {1}ms / {2}s）', [state.store.poolInterval, state.store.poolThreshold, state.store.poolCooldown]),
+                              L.f('留 0 用全局值（{0}s / {1}ms / {2}s）', [
+                                state.store.poolInterval,
+                                state.store.poolThreshold,
+                                state.store.poolCooldown,
+                              ]),
                               style: TextStyle(
                                 color: kTextFaint,
                                 fontSize: MphTextSize.micro,
@@ -477,7 +487,9 @@ Future<void> showInstanceDialog(
                                 ),
                                 Text(
                                   allowLan
-                                      ? L.f('已开启：同网段设备可用 本机IP:{0} 连接，请务必填账号', [portCtl.text])
+                                      ? L.f('已开启：同网段设备可用 本机IP:{0} 连接，请务必填账号', [
+                                          portCtl.text,
+                                        ])
                                       : L.s('默认关闭：只绑 127.0.0.1，别的机器连不上'),
                                   style: TextStyle(
                                     color: allowLan ? kRed : kTextFaint,
@@ -637,7 +649,11 @@ Future<void> showInstanceDialog(
                         ),
                       ),
                       const SizedBox(height: MphSpace.s6),
-                      _Field(controller: noteCtl, label: L.s('备注'), hint: L.s('可选')),
+                      _Field(
+                        controller: noteCtl,
+                        label: L.s('备注'),
+                        hint: L.s('可选'),
+                      ),
                     ],
                   ),
                 ),
@@ -671,11 +687,7 @@ Future<void> showInstanceDialog(
                     );
                   }
                   if (ids.isNotEmpty && kind == 'node' && value.isEmpty) {
-                    toast(
-                      ctx,
-                      L.s('还没选节点：设置照常保存，选好节点再启动这个口'),
-                      error: true,
-                    );
+                    toast(ctx, L.s('还没选节点：设置照常保存，选好节点再启动这个口'), error: true);
                   }
                   try {
                     final interval = int.tryParse(intervalCtl.text.trim()) ?? 0;
@@ -918,7 +930,10 @@ Future<String?> _pickPoolNode(
               .take(300)
               .toList();
           return AlertDialog(
-            title: Text(L.s('选择节点'), style: TextStyle(color: kText, fontSize: 16)),
+            title: Text(
+              L.s('选择节点'),
+              style: TextStyle(color: kText, fontSize: 16),
+            ),
             content: SizedBox(
               width: 520,
               height: 460,
@@ -975,7 +990,6 @@ Future<String?> _pickPoolNode(
     },
   ).whenComplete(queryCtl.dispose);
 }
-
 
 Future<void> showNodesDialog(
   BuildContext context,
@@ -1173,26 +1187,22 @@ class _NodesDialogState extends State<_NodesDialog> {
                 ? L.s('取消钉住')
                 : L.s('钉住这个节点（自动切换不动它）'),
             active: prefs.pinnedNode == node,
-            onTap: () => flag(
-              () => widget.state.pinNode(widget.inst.id, node),
-            ),
+            onTap: () => flag(() => widget.state.pinNode(widget.inst.id, node)),
           ),
           _NodeFlagBtn(
             icon: Icons.star_rounded,
             tip: prefs.isStarred(node) ? L.s('取消星标') : L.s('星标（评分加权）'),
             active: prefs.isStarred(node),
-            onTap: () => flag(
-              () => widget.state.toggleStar(widget.inst.id, node),
-            ),
+            onTap: () =>
+                flag(() => widget.state.toggleStar(widget.inst.id, node)),
           ),
           _NodeFlagBtn(
             icon: Icons.block_rounded,
             tip: prefs.isBlocked(node) ? L.s('取消拉黑') : L.s('拉黑（永不自动选）'),
             active: prefs.isBlocked(node),
             danger: true,
-            onTap: () => flag(
-              () => widget.state.toggleBlock(widget.inst.id, node),
-            ),
+            onTap: () =>
+                flag(() => widget.state.toggleBlock(widget.inst.id, node)),
           ),
           const SizedBox(width: MphSpace.s6),
           SizedBox(
@@ -1254,7 +1264,10 @@ class _NodesDialogState extends State<_NodesDialog> {
                       style: TextStyle(color: kTextDim, fontSize: 11),
                     ),
                   ),
-                  Text(L.s('恢复切回'), style: TextStyle(color: kTextDim, fontSize: 11)),
+                  Text(
+                    L.s('恢复切回'),
+                    style: TextStyle(color: kTextDim, fontSize: 11),
+                  ),
                   MphSwitch(
                     value: prefs.switchBack,
                     tip: L.s('高优先节点恢复后自动切回去（带冷却，避免来回抖）'),
@@ -1336,9 +1349,8 @@ class _NodesDialogState extends State<_NodesDialog> {
                   MphSwitch(
                     value: widget.state.store.hideTimeoutNodes,
                     tip: L.s('开=只留通的和未测的；关=超时节点也显示'),
-                    onChanged: (value) => setState(
-                      () => widget.state.setHideTimeoutNodes(value),
-                    ),
+                    onChanged: (value) =>
+                        setState(() => widget.state.setHideTimeoutNodes(value)),
                   ),
                 ],
               ),
@@ -1381,6 +1393,7 @@ class _NodesDialogState extends State<_NodesDialog> {
                         final ms = delays[name];
                         return ms != null && ms < 0 && ms != -2;
                       }
+
                       final hideTimeout = widget.state.store.hideTimeoutNodes;
                       // 自动组（URLTest / Fallback / LoadBalance）不接受手动选节点：
                       // 对它 PUT 时内核会「静默接受」——只改 AUTO.now，真正生效的
@@ -1423,89 +1436,95 @@ class _NodesDialogState extends State<_NodesDialog> {
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
                             Container(
-                          margin: const EdgeInsets.only(bottom: 2),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: MphSpace.sm,
-                            vertical: 6,
-                          ),
-                          decoration: BoxDecoration(
-                            color: on ? kPanelSoft : Colors.transparent,
-                            borderRadius: BorderRadius.circular(MphRadius.sm),
-                          ),
-                          child: Row(
-                            children: [
-                              Icon(
-                                on
-                                    ? Icons.radio_button_checked_rounded
-                                    : Icons.radio_button_unchecked_rounded,
-                                size: 15,
-                                color: on ? kGreen : kTextDim,
+                              margin: const EdgeInsets.only(bottom: 2),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: MphSpace.sm,
+                                vertical: 6,
                               ),
-                              const SizedBox(width: MphSpace.s6),
-                              Expanded(
-                                child: Text(
-                                  L.f('自动 · {0}（{1}，内核挑延迟最低）', [group.name, group.type]),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    color: kText,
-                                    fontSize: MphTextSize.body,
-                                  ),
+                              decoration: BoxDecoration(
+                                color: on ? kPanelSoft : Colors.transparent,
+                                borderRadius: BorderRadius.circular(
+                                  MphRadius.sm,
                                 ),
                               ),
-                              if (group.now.isNotEmpty)
-                                Flexible(
-                                  child: Text(
-                                    group.now,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      color: kGreen,
-                                      fontSize: MphTextSize.micro,
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    on
+                                        ? Icons.radio_button_checked_rounded
+                                        : Icons.radio_button_unchecked_rounded,
+                                    size: 15,
+                                    color: on ? kGreen : kTextDim,
+                                  ),
+                                  const SizedBox(width: MphSpace.s6),
+                                  Expanded(
+                                    child: Text(
+                                      L.f('自动 · {0}（{1}，内核挑延迟最低）', [
+                                        group.name,
+                                        group.type,
+                                      ]),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        color: kText,
+                                        fontSize: MphTextSize.body,
+                                      ),
                                     ),
                                   ),
-                                ),
-                              const SizedBox(width: MphSpace.s6),
-                              TextButton(
-                                onPressed: on
-                                    ? null
-                                    : () async {
-                                        try {
-                                          await widget.state.setAutoMode(
-                                            widget.inst.id,
-                                          );
-                                          if (mounted) {
-                                            setState(() {
-                                              _future = widget.state.proxies(
+                                  if (group.now.isNotEmpty)
+                                    Flexible(
+                                      child: Text(
+                                        group.now,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          color: kGreen,
+                                          fontSize: MphTextSize.micro,
+                                        ),
+                                      ),
+                                    ),
+                                  const SizedBox(width: MphSpace.s6),
+                                  TextButton(
+                                    onPressed: on
+                                        ? null
+                                        : () async {
+                                            try {
+                                              await widget.state.setAutoMode(
                                                 widget.inst.id,
                                               );
-                                            });
-                                          }
-                                        } catch (err) {
-                                          if (mounted) {
-                                            toast(
-                                              this.context,
-                                              friendlyError(err),
-                                              error: true,
-                                            );
-                                          }
-                                        }
-                                      },
-                                style: TextButton.styleFrom(
-                                  minimumSize: const Size(0, 26),
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 8,
+                                              if (mounted) {
+                                                setState(() {
+                                                  _future = widget.state
+                                                      .proxies(widget.inst.id);
+                                                });
+                                              }
+                                            } catch (err) {
+                                              if (mounted) {
+                                                toast(
+                                                  this.context,
+                                                  friendlyError(err),
+                                                  error: true,
+                                                );
+                                              }
+                                            }
+                                          },
+                                    style: TextButton.styleFrom(
+                                      minimumSize: const Size(0, 26),
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 8,
+                                      ),
+                                      tapTargetSize:
+                                          MaterialTapTargetSize.shrinkWrap,
+                                    ),
+                                    child: Text(
+                                      on ? L.s('使用中') : L.s('用自动'),
+                                      style: TextStyle(
+                                        fontSize: MphTextSize.micro,
+                                      ),
+                                    ),
                                   ),
-                                  tapTargetSize:
-                                      MaterialTapTargetSize.shrinkWrap,
-                                ),
-                                child: Text(
-                                  on ? L.s('使用中') : L.s('用自动'),
-                                  style: TextStyle(fontSize: MphTextSize.micro),
-                                ),
+                                ],
                               ),
-                            ],
-                          ),
                             ),
                             for (final node in members) _autoMemberRow(node),
                           ],
@@ -1595,7 +1614,9 @@ class _NodesDialogState extends State<_NodesDialog> {
                                     const SizedBox(width: MphSpace.s6),
                                     Expanded(
                                       child: Text(
-                                        node == 'AUTO' ? L.s('自动选择（组内挑延迟最低）') : node,
+                                        node == 'AUTO'
+                                            ? L.s('自动选择（组内挑延迟最低）')
+                                            : node,
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
                                         style: TextStyle(
@@ -1608,8 +1629,9 @@ class _NodesDialogState extends State<_NodesDialog> {
                                     // 不标出来的话，用户会以为「选了它却出口别处」是 bug。
                                     if (node != 'AUTO' && isRelayNode(node))
                                       Tooltip(
-                                        message:
-                                            L.s('中转入口：能出网，但落地地区由对端决定，出口地区不会跟名字一致'),
+                                        message: L.s(
+                                          '中转入口：能出网，但落地地区由对端决定，出口地区不会跟名字一致',
+                                        ),
                                         child: Container(
                                           padding: const EdgeInsets.symmetric(
                                             horizontal: 4,
@@ -1816,7 +1838,8 @@ class _LogsDialogState extends State<_LogsDialog> {
             color: kLogBg,
             borderRadius: BorderRadius.circular(10),
           ),
-          child: SingleChildScrollView(
+          child: MphWheelScroll(
+            step: 40,
             controller: _scroll,
             child: SelectableText(
               _text,
@@ -1933,17 +1956,17 @@ Future<void> showLicenseDialog(BuildContext context, AppState state) async {
       title: Text(L.s('关于与开源许可'), style: TextStyle(color: kText, fontSize: 16)),
       content: SizedBox(
         width: 560,
-        child: SingleChildScrollView(
+        child: MphWheelScroll(
+          step: 40,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                'EgressNest',
-                style: TextStyle(color: kText, fontSize: 13),
-              ),
+              Text('EgressNest', style: TextStyle(color: kText, fontSize: 13)),
               const SizedBox(height: 10),
               Text(
-                L.s('Copyright (C) 2026 EgressNest contributors\n本程序以 GNU General Public License v3.0 发布，不提供任何担保（GPL-3.0 第 15、16 条）。\n可自由使用、修改、再分发；再分发时须同样以 GPL-3.0 提供源码，并保留 LICENSE 与 NOTICE.md。'),
+                L.s(
+                  'Copyright (C) 2026 EgressNest contributors\n本程序以 GNU General Public License v3.0 发布，不提供任何担保（GPL-3.0 第 15、16 条）。\n可自由使用、修改、再分发；再分发时须同样以 GPL-3.0 提供源码，并保留 LICENSE 与 NOTICE.md。',
+                ),
                 style: TextStyle(color: kTextDim, fontSize: 11, height: 1.7),
               ),
               const SizedBox(height: 12),
@@ -1952,7 +1975,9 @@ Future<void> showLicenseDialog(BuildContext context, AppState state) async {
                 style: TextStyle(color: kText, fontSize: 12),
               ),
               Text(
-                L.s('mihomo 以 GPL-3.0 发布（其二进制另链接少量 MPL-2.0 模块），本程序随包分发的是上游未修改的官方二进制。\n源码：https://github.com/MetaCubeX/mihomo（v1.19.36）'),
+                L.s(
+                  'mihomo 以 GPL-3.0 发布（其二进制另链接少量 MPL-2.0 模块），本程序随包分发的是上游未修改的官方二进制。\n源码：https://github.com/MetaCubeX/mihomo（v1.19.36）',
+                ),
                 style: TextStyle(color: kTextDim, fontSize: 11, height: 1.7),
               ),
             ],
@@ -1980,10 +2005,7 @@ Future<void> showLicenseDialog(BuildContext context, AppState state) async {
           },
           child: Text(L.s('第三方声明')),
         ),
-        TextButton(
-          onPressed: () => Navigator.pop(ctx),
-          child: Text(L.s('关闭')),
-        ),
+        TextButton(onPressed: () => Navigator.pop(ctx), child: Text(L.s('关闭'))),
       ],
     ),
   );

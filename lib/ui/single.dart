@@ -16,6 +16,7 @@ String _exitWithKind(InstRuntime rt) {
   final kind = exitKindText(rt.metrics);
   return kind.isEmpty ? base : '$base · $kind';
 }
+
 /// 单端口模式的正文：节点列表 + 连接设置 + 说明。
 /// 宽屏左右两栏，窄屏单列上下排；节点搜索框在页头（吸顶），这里只负责列表本身。
 class _SingleBody extends StatefulWidget {
@@ -62,7 +63,9 @@ class _SingleBodyState extends State<_SingleBody> {
       final n = rt.pool.node;
       return n == 'AUTO' ? '' : n;
     }
-    return _node.isNotEmpty ? _node : (rt.pool.node == 'AUTO' ? '' : rt.pool.node);
+    return _node.isNotEmpty
+        ? _node
+        : (rt.pool.node == 'AUTO' ? '' : rt.pool.node);
   }
 
   /// 真正用来出网的组名：本应用生成的配置是 PROXY，整包订阅里则是它自己的组
@@ -168,12 +171,7 @@ class _SingleBodyState extends State<_SingleBody> {
       setState(() => _node = name);
       await state.preselectSingleNode(name);
       if (mounted) {
-        toast(
-          context,
-          wasAuto
-              ? L.s('已预选')
-              : L.s('已预选'),
-        );
+        toast(context, wasAuto ? L.s('已预选') : L.s('已预选'));
       }
       return;
     }
@@ -238,7 +236,10 @@ class _SingleBodyState extends State<_SingleBody> {
     final exitIp = rt.metrics.exitIp;
 
     // 单列/整页滚动的形态里，节点卡也不再按内容长：给个固定高度、卡内滚
-    final nodesH = (MediaQuery.sizeOf(context).height * 0.52).clamp(320.0, 640.0);
+    final nodesH = (MediaQuery.sizeOf(context).height * 0.52).clamp(
+      320.0,
+      640.0,
+    );
 
     // 用户 2026-12-28 04:04 第 5 条：切了订阅就立刻按新订阅重读节点，
     // 计数、分组、当前节点一起换，旧订阅节点不许残留
@@ -325,8 +326,9 @@ class _SingleBodyState extends State<_SingleBody> {
                             label: L.s('规则'),
                             selected: state.store.singleMode == 'rule',
                             enabled: !_busy,
-                            onTap: () =>
-                                _run(() => state.saveSingleSettings(mode: 'rule')),
+                            onTap: () => _run(
+                              () => state.saveSingleSettings(mode: 'rule'),
+                            ),
                           ),
                           const SizedBox(width: MphSpace.s6),
                           _Chip(
@@ -759,7 +761,8 @@ class _SingleBodyState extends State<_SingleBody> {
           child: Scrollbar(
             thickness: 6,
             radius: const Radius.circular(3),
-            child: SingleChildScrollView(
+            child: MphWheelScroll(
+              step: 40,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -833,7 +836,8 @@ class _SingleBodyState extends State<_SingleBody> {
                   return Scrollbar(
                     thickness: 6,
                     radius: const Radius.circular(3),
-                    child: SingleChildScrollView(
+                    child: MphWheelScroll(
+                      step: 40,
                       child: aboutBodyOf(grow: false),
                     ),
                   );
@@ -860,46 +864,46 @@ class _SingleBodyState extends State<_SingleBody> {
         Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-                  MphRow(
-                    wrap: true,
-                    spacing: MphSpace.sm,
-                    children: [
-                      _StatPill(
-                        label: L.s('订阅'),
-                        value:
-                            state.store
-                                .findProfile(state.store.singleSubscription)
-                                ?.name ??
-                            (state.store.singleSubscription.isEmpty
-                                ? L.s('未选择')
-                                : L.s('已选择')),
-                      ),
-                      _StatPill(
-                        label: L.s('代理端口'),
-                        value: '${state.store.singlePort}',
-                      ),
-                      _StatPill(
-                        label: L.s('分流模式'),
-                        value: state.store.singleMode == 'global'
-                            ? L.s('全局')
-                            : L.s('规则'),
-                      ),
-                      _StatPill(label: L.s('池内节点'), value: '${_nodes.length}'),
-                    ],
-                  ),
-                  if (state.singleRuleNote.isNotEmpty) ...[
-                    const SizedBox(height: MphSpace.md),
-                    Text(
-                      state.singleRuleNote,
-                      maxLines: 3,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: kTextFaint,
-                        fontSize: MphTextSize.micro,
-                      ),
-                    ),
-                  ],
-                  // 三步引导与类型免责都已删（2026-12-29 用户：不写讲解，只留信息格）
+            MphRow(
+              wrap: true,
+              spacing: MphSpace.sm,
+              children: [
+                _StatPill(
+                  label: L.s('订阅'),
+                  value:
+                      state.store
+                          .findProfile(state.store.singleSubscription)
+                          ?.name ??
+                      (state.store.singleSubscription.isEmpty
+                          ? L.s('未选择')
+                          : L.s('已选择')),
+                ),
+                _StatPill(
+                  label: L.s('代理端口'),
+                  value: '${state.store.singlePort}',
+                ),
+                _StatPill(
+                  label: L.s('分流模式'),
+                  value: state.store.singleMode == 'global'
+                      ? L.s('全局')
+                      : L.s('规则'),
+                ),
+                _StatPill(label: L.s('池内节点'), value: '${_nodes.length}'),
+              ],
+            ),
+            if (state.singleRuleNote.isNotEmpty) ...[
+              const SizedBox(height: MphSpace.md),
+              Text(
+                state.singleRuleNote,
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: kTextFaint,
+                  fontSize: MphTextSize.micro,
+                ),
+              ),
+            ],
+            // 三步引导与类型免责都已删（2026-12-29 用户：不写讲解，只留信息格）
           ],
         ),
       ],
@@ -953,7 +957,8 @@ class _SingleBodyState extends State<_SingleBody> {
                   child: Scrollbar(
                     thickness: 6,
                     radius: const Radius.circular(3),
-                    child: SingleChildScrollView(
+                    child: MphWheelScroll(
+                      step: 40,
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         mainAxisSize: MainAxisSize.min,

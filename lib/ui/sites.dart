@@ -47,6 +47,17 @@ class _SiteProbeCardState extends State<_SiteProbeCard> {
   ({int port, String node, String label})? get _target =>
       widget.state.siteProbeTarget;
 
+  /// 当前正在测的那个端口对应哪个实例（下拉的选中值）
+  String _portIdOf(int port) {
+    final running = widget.state.store.orderedInstances
+        .where((i) => widget.state.runtimeOf(i.id).running)
+        .toList();
+    for (final inst in running) {
+      if (inst.port == port) return inst.id;
+    }
+    return running.isEmpty ? '' : running.first.id;
+  }
+
   @override
   void initState() {
     super.initState();
@@ -77,12 +88,10 @@ class _SiteProbeCardState extends State<_SiteProbeCard> {
       }
       if (target == null) return '';
       if (next <= 0) return L.s('待排程');
-      final left =
-          ((next - DateTime.now().millisecondsSinceEpoch) / 1000).ceil();
+      final left = ((next - DateTime.now().millisecondsSinceEpoch) / 1000)
+          .ceil();
       // 到期那一刻还没测完就写「即将检测」，不显示负数
-      return left <= 0
-          ? L.s('即将检测')
-          : L.f('{0} 秒后', ['$left']);
+      return left <= 0 ? L.s('即将检测') : L.f('{0} 秒后', ['$left']);
     }
 
     // 页头三行（端口/节点、口径说明）不参与拉伸，九宫格负责吃掉剩余高度
@@ -99,21 +108,65 @@ class _SiteProbeCardState extends State<_SiteProbeCard> {
           ),
           const SizedBox(width: MphSpace.s6),
           Expanded(
-            child: Text(
-              target == null
-                  ? L.s('先启动一个端口')
-                  : L.f('经 :{0} · {1}{2}', [
-                      target.port,
-                      target.label,
-                      target.node.isEmpty ? '' : ' · ${target.node}',
-                    ]),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                color: target == null ? kTextFaint : kTextDim,
-                fontSize: MphTextSize.micro,
-              ),
-            ),
+            child: target == null
+                ? Text(
+                    L.s('先启动一个端口'),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: kTextFaint,
+                      fontSize: MphTextSize.micro,
+                    ),
+                  )
+                : LayoutBuilder(
+                    builder: (context, box) {
+                      // 够宽才把节点名一起显示；窄卡只留端口下拉，避免挤爆
+                      final showNode = box.maxWidth >= 250;
+                      return Row(
+                        children: [
+                          // 默认用第一个端口（兼容口 7897）测；这里可以自己换成别的口
+                          Flexible(
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 158),
+                              child: MphSelect<String>(
+                                value: _portIdOf(target.port),
+                                dense: true,
+                                icon: Icons.hub_rounded,
+                                tooltip: L.s('站点连通性用哪个端口测'),
+                                options: [
+                                  for (final inst
+                                      in widget.state.store.orderedInstances)
+                                    if (widget.state.runtimeOf(inst.id).running)
+                                      MphOption(
+                                        inst.id,
+                                        '${inst.name} :${inst.port}',
+                                      ),
+                                ],
+                                onChanged: (id) async {
+                                  await widget.state.setSitesPortId(id);
+                                  await widget.state.probeSites();
+                                },
+                              ),
+                            ),
+                          ),
+                          if (showNode && target.node.isNotEmpty) ...[
+                            const SizedBox(width: MphSpace.s6),
+                            Flexible(
+                              child: Text(
+                                target.node,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: kTextDim,
+                                  fontSize: MphTextSize.micro,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
+                      );
+                    },
+                  ),
           ),
           // 上次结果 + 下次检测写在同一行右侧，窄窗自动省略，不跟端口那行抢宽度
           Flexible(
@@ -160,17 +213,19 @@ class _SiteProbeCardState extends State<_SiteProbeCard> {
         final fitRows = box.maxHeight.isFinite && box.maxHeight > 0
             ? ((box.maxHeight + gap) / (minRowH + gap)).floor()
             : 99;
-        final maxRows = fill ? (fitRows < 1 ? 1 : fitRows) : (box.maxWidth >= 520 ? 3 : 1);
+        final maxRows = fill
+            ? (fitRows < 1 ? 1 : fitRows)
+            : (box.maxWidth >= 520 ? 3 : 1);
         final rows = totalRows < maxRows ? totalRows : maxRows;
 
         final avail = fill && box.maxHeight.isFinite
             ? box.maxHeight
             : rows * minRowH + (rows - 1) * gap;
         // 整行取高：行高被均分到「刚好填满可见区」，不会在底线切出半行
-        final rowH = (fill
-                ? (avail - gap * (rows - 1)) / rows
-                : minRowH)
-            .clamp(minRowH, avail);
+        final rowH = (fill ? (avail - gap * (rows - 1)) / rows : minRowH).clamp(
+          minRowH,
+          avail,
+        );
         final viewport = rows * rowH + (rows - 1) * gap;
 
         return SizedBox(
@@ -178,7 +233,9 @@ class _SiteProbeCardState extends State<_SiteProbeCard> {
           child: Scrollbar(
             thickness: 6,
             radius: const Radius.circular(3),
-            child: SingleChildScrollView(
+            child: MphWheelScroll(
+              // 一格滚轮 = 一行站点格子
+              step: rowH + gap,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -266,10 +323,7 @@ class _SiteProbeCardState extends State<_SiteProbeCard> {
       // 不在卡内再套一层滚动条 —— 用户 2026-12-28 02:37：卡被拉高时里面跟着排满，
       // 不许上面三行、下面一大片空。
       children: widget.grow
-          ? [
-              ...header,
-              Expanded(child: grid(fill: true)),
-            ]
+          ? [...header, Expanded(child: grid(fill: true))]
           : [...header, grid(fill: false)],
     );
   }
@@ -342,8 +396,9 @@ class _SiteProbeCardState extends State<_SiteProbeCard> {
         crossAxisAlignment: CrossAxisAlignment.start,
         // 撑满形态（单端口仪表盘里被同行卡片拉到几百高）时，格子里只有两行字，
         // 顶对齐会剩下一大片空 —— 这里垂直居中，格子跟着行高长高也不显空。
-        mainAxisAlignment:
-            stretch ? MainAxisAlignment.center : MainAxisAlignment.start,
+        mainAxisAlignment: stretch
+            ? MainAxisAlignment.center
+            : MainAxisAlignment.start,
         mainAxisSize: stretch ? MainAxisSize.max : MainAxisSize.min,
         children: [
           Text(
@@ -408,14 +463,14 @@ class _SitesDialog extends StatefulWidget {
 }
 
 class _SitesDialogState extends State<_SitesDialog> {
-  late final List<MapEntry<TextEditingController, TextEditingController>> _rows =
-      [
-        for (final s in widget.state.sites)
-          MapEntry(
-            TextEditingController(text: s.name),
-            TextEditingController(text: s.url),
-          ),
-      ];
+  late final List<MapEntry<TextEditingController, TextEditingController>>
+  _rows = [
+    for (final s in widget.state.sites)
+      MapEntry(
+        TextEditingController(text: s.name),
+        TextEditingController(text: s.url),
+      ),
+  ];
   String _error = '';
 
   @override
@@ -496,7 +551,11 @@ class _SitesDialogState extends State<_SitesDialog> {
             Flexible(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxHeight: 340),
-                child: SingleChildScrollView(
+                child: MphWheelScroll(
+                  step: 40,
+                  // 顶部留 8px：第一行是 isDense 浮动标签，贴着视口边会被切掉半截；
+                  // 右侧留 14px 给滚动条，不压住输入框和删除按钮。
+                  padding: const EdgeInsets.only(top: 8, right: 14),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [

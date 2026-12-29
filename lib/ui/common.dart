@@ -104,9 +104,7 @@ String exitOrgTip(InstMetrics m) {
   }
   if (m.exitProxy) lines.add(L.s('IP 库标记为代理（proxy）'));
   lines.add(
-    L.s(
-      '出口类型（机房 / 住宅 / 移动网络）来自 IP 数据库标注（ip-api），仅供参考，可能误判：广播 IP、住宅转售、数据库滞后。',
-    ),
+    L.s('出口类型（机房 / 住宅 / 移动网络）来自 IP 数据库标注（ip-api），仅供参考，可能误判：广播 IP、住宅转售、数据库滞后。'),
   );
   return lines.join('\n');
 }
@@ -434,6 +432,127 @@ class _CountryBadge extends StatelessWidget {
           Text(name, style: TextStyle(color: kTextDim, fontSize: 12)),
         ],
       ],
+    );
+  }
+}
+
+// ---------------------------------------------------------------- 滚轮
+
+/// 一格滚轮 = 一行（[step] 逻辑像素），连续滚动时按帧平滑跟随。
+///
+/// Flutter 桌面默认把一格滚轮直接换算成 144 逻辑像素、瞬移到位（40 高的列表
+/// 一格就飞过三行多）。这里接管滚轮：
+/// - 一格滚轮（|delta| >= 100）固定推进 [step] 一行，不看系统「每次滚几行」；
+/// - 触摸板那种小增量按比例折算（40 逻辑像素 ≈ 一行），不会一点就跳一整行；
+/// - 目标偏移累加到一个数上，由 Ticker 每帧向它靠拢 —— 连续滚动时不会像
+///   animateTo 那样每来一个事件就重启一次缓动（重启的曲线一顿一顿、不丝滑）。
+class MphWheelScroll extends StatefulWidget {
+  const MphWheelScroll({
+    super.key,
+    required this.child,
+    this.step = 40,
+    this.controller,
+    this.padding,
+  });
+
+  final Widget child;
+
+  /// 一格滚轮推进的高度。列表传行高，卡片网格传卡片行高。
+  final double step;
+
+  final ScrollController? controller;
+
+  /// 等同 SingleChildScrollView 的 padding。
+  final EdgeInsetsGeometry? padding;
+
+  @override
+  State<MphWheelScroll> createState() => _MphWheelScrollState();
+}
+
+class _MphWheelScrollState extends State<MphWheelScroll>
+    with SingleTickerProviderStateMixin {
+  ScrollController? _own;
+  ScrollController get _c => widget.controller ?? (_own ??= ScrollController());
+
+  late final Ticker _ticker = createTicker(_onTick);
+
+  /// 目标偏移：滚轮事件只改这个数，位移由 [_onTick] 逐步追上去。
+  double _target = 0;
+
+  @override
+  void dispose() {
+    _ticker.dispose();
+    _own?.dispose();
+    super.dispose();
+  }
+
+  void _onTick(Duration _) {
+    if (!_c.hasClients) {
+      _ticker.stop();
+      return;
+    }
+    final pos = _c.position;
+    final diff = _target - pos.pixels;
+    if (diff.abs() < 0.5) {
+      if (diff != 0) pos.jumpTo(_target);
+      _ticker.stop();
+      return;
+    }
+    // 指数跟随：每帧走剩余距离的 32%，但单帧不超过 200px（不跳），
+    // 也不小于 0.5px（不然尾巴拖很久）。
+    var step = diff * 0.32;
+    if (step.abs() > 200) step = step.isNegative ? -200 : 200;
+    if (step.abs() < 0.5) step = step.isNegative ? -0.5 : 0.5;
+    final next = (pos.pixels + step).clamp(
+      pos.minScrollExtent,
+      pos.maxScrollExtent,
+    );
+    if ((next - pos.pixels).abs() < 0.1) {
+      _ticker.stop();
+      return;
+    }
+    pos.jumpTo(next);
+  }
+
+  void _onPointerSignal(PointerSignalEvent event) {
+    if (event is! PointerScrollEvent) return;
+    final dy = event.scrollDelta.dy;
+    if (dy == 0 || !_c.hasClients) return;
+    GestureBinding.instance.pointerSignalResolver.register(event, (_) {
+      final pos = _c.position;
+      if (!_ticker.isActive) _target = pos.pixels;
+      // 一格滚轮（120 或系统设成 3 行时的 360）都只算一行；
+      // 触摸板的小增量按 40 像素一行折算。
+      final lines = dy.abs() >= 100 ? dy.sign : dy / 40.0;
+      _target = (_target + lines * widget.step).clamp(
+        pos.minScrollExtent,
+        pos.maxScrollExtent,
+      );
+      if (!_ticker.isActive) _ticker.start();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // 内容至少撑满视口：Listener 的命中范围跟着到整个可视区，
+    // 光标落在卡片留白/滚动条空槽上也不会把滚轮漏给外层页面。
+    return LayoutBuilder(
+      builder: (context, cons) => SingleChildScrollView(
+        controller: _c,
+        child: Listener(
+          behavior: HitTestBehavior.opaque,
+          onPointerSignal: _onPointerSignal,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              minWidth: cons.maxWidth.isFinite ? cons.maxWidth : 0,
+              minHeight: cons.maxHeight.isFinite ? cons.maxHeight : 0,
+            ),
+            child: widget.padding == null
+                ? widget.child
+                : Padding(padding: widget.padding!, child: widget.child),
+          ),
+        ),
+      ),
     );
   }
 }

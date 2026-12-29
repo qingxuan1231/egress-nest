@@ -1057,9 +1057,9 @@ class MphPage extends StatelessWidget {
                 ? Scrollbar(
                     thickness: 6,
                     radius: const Radius.circular(3),
-                    child: SingleChildScrollView(
-                      padding: padding,
-                      child: content,
+                    child: MphWheelScroll(
+                      step: 40,
+                      child: Padding(padding: padding, child: content),
                     ),
                   )
                 : Padding(padding: padding, child: content),
@@ -1122,7 +1122,8 @@ class MphGrid extends StatelessWidget {
             spacing: spacing,
             runSpacing: spacing,
             children: [
-              for (final child in children) SizedBox(width: width, child: child),
+              for (final child in children)
+                SizedBox(width: width, child: child),
             ],
           );
         }
@@ -1163,5 +1164,3 @@ class MphGrid extends StatelessWidget {
     );
   }
 }
-
-

@@ -68,9 +68,7 @@ class _ConnectionsPage extends StatelessWidget {
           Expanded(
             child: Text(
               hasPorts
-                  ? L.f('端口：{0}', [
-                      running.map((i) => '${i.port}').join(' / '),
-                    ])
+                  ? L.f('端口：{0}', [running.map((i) => '${i.port}').join(' / ')])
                   : L.s('没有端口在运行，所以没有连接'),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,

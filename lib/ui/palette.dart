@@ -106,7 +106,12 @@ class _CommandPaletteState extends State<_CommandPalette> {
     if (state.singleMode) {
       items.add(
         state.singleRunning
-            ? _CommandItem(L.s('停止单端口'), 'F5', Icons.stop_rounded, state.stopSingle)
+            ? _CommandItem(
+                L.s('停止单端口'),
+                'F5',
+                Icons.stop_rounded,
+                state.stopSingle,
+              )
             : _CommandItem(
                 L.s('启动单端口'),
                 'F5',
@@ -117,9 +122,16 @@ class _CommandPaletteState extends State<_CommandPalette> {
     } else {
       items
         ..add(
-          _CommandItem(L.s('全部启动'), 'F5', Icons.play_arrow_rounded, state.startAll),
+          _CommandItem(
+            L.s('全部启动'),
+            'F5',
+            Icons.play_arrow_rounded,
+            state.startAll,
+          ),
         )
-        ..add(_CommandItem(L.s('全部停止'), 'F5', Icons.stop_rounded, state.stopAll));
+        ..add(
+          _CommandItem(L.s('全部停止'), 'F5', Icons.stop_rounded, state.stopAll),
+        );
     }
     for (final inst in state.store.instances) {
       final running = state.runtimeOf(inst.id).running;

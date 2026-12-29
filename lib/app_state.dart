@@ -198,9 +198,7 @@ class AppState extends ChangeNotifier {
   /// 不挂在每帧上——之前用户投诉过设置页「一直在获取」。
   Future<List<String>> refreshNetworkInterfaces({bool force = false}) async {
     final now = DateTime.now().millisecondsSinceEpoch;
-    if (!force &&
-        networkInterfaces.isNotEmpty &&
-        now - _interfacesAt < 60000) {
+    if (!force && networkInterfaces.isNotEmpty && now - _interfacesAt < 60000) {
       return networkInterfaces;
     }
     final found = await listConnectedInterfaces();
@@ -272,7 +270,8 @@ class AppState extends ChangeNotifier {
     if (pac.isNotEmpty) {
       if (pac == pacAllUrl) return true;
       // 同一台机器上换了端口（旧版残留）也算「指向本应用」，但必须是我们自己的路径
-      if (pac.startsWith('http://127.0.0.1:') && pac.contains('/pac/')) return true;
+      if (pac.startsWith('http://127.0.0.1:') && pac.contains('/pac/'))
+        return true;
       return false;
     }
     if (!systemProxy.enabled) return false;
@@ -280,7 +279,8 @@ class AppState extends ChangeNotifier {
     if (!server.startsWith('127.0.0.1:')) return false;
     final port = int.tryParse(server.substring('127.0.0.1:'.length));
     if (port == null) return false;
-    return port == store.singlePort || store.instances.any((i) => i.port == port);
+    return port == store.singlePort ||
+        store.instances.any((i) => i.port == port);
   }
 
   /// 用户打开过接管、但注册表里已经不是本应用（被别的客户端抢回）。
@@ -357,10 +357,12 @@ class AppState extends ChangeNotifier {
   /// 其次默认路由实例，其次任意在跑的端口；全停返回 null（调用方用拒绝端口）。
   int? _takeoverFallbackPort() {
     for (final inst in scaleInstances) {
-      if (inst.usesOriginalRules && runtimeOf(inst.id).running) return inst.port;
+      if (inst.usesOriginalRules && runtimeOf(inst.id).running)
+        return inst.port;
     }
     final fallback = store.find(store.defaultRouteId);
-    if (fallback != null && runtimeOf(fallback.id).running) return fallback.port;
+    if (fallback != null && runtimeOf(fallback.id).running)
+      return fallback.port;
     for (final inst in scaleInstances) {
       if (runtimeOf(inst.id).running) return inst.port;
     }
@@ -763,10 +765,10 @@ class AppState extends ChangeNotifier {
     var pacPortTry = store.pacPort;
     if (!await store.portFree(pacPortTry)) {
       final free = await store.suggestFreePort(from: pacPortTry + 1);
-      pacPortNote = L.f(
-        'PAC 端口 {0} 已被占用，已改用 {1}（接管 / PAC 地址跟着变）',
-        [pacPortTry, free],
-      );
+      pacPortNote = L.f('PAC 端口 {0} 已被占用，已改用 {1}（接管 / PAC 地址跟着变）', [
+        pacPortTry,
+        free,
+      ]);
       lastError = pacPortNote;
       pacPortTry = free;
     }
@@ -1199,7 +1201,7 @@ class AppState extends ChangeNotifier {
               final geo = await KernelApi.fetchExitIp(
                 inst.port,
                 'http://ip-api.com/json/${probe.ip}'
-                    '?fields=status,country,countryCode',
+                '?fields=status,country,countryCode',
                 timeoutMs: 4000,
               );
               final decoded = jsonDecode(geo);
@@ -1231,8 +1233,12 @@ class AppState extends ChangeNotifier {
               ..exitProxy = false
               ..exitOrgDone = false;
           }
-          // 记下这个出口对应的节点：界面据此判断「选中的节点」和「出口」是否一致
-          rt.metrics.exitNode = rt.metrics.node;
+          // 记下这个出口对应的节点：界面据此判断「选中的节点」和「出口」是否一致。
+          // 多实例的原规则口例外：出口由订阅规则决定，跟「当前节点」本来就不是一回事，
+          // 记空字符串，界面就不会一直挂「出口待复核」（真机 22:45 全量口）。
+          rt.metrics.exitNode = (inst.usesOriginalRules && id != kSingleId)
+              ? ''
+              : rt.metrics.node;
           rt.metrics.latencyMs = DateTime.now()
               .difference(started)
               .inMilliseconds;
@@ -1325,9 +1331,7 @@ class AppState extends ChangeNotifier {
       final m = runtimeOf(inst.id).metrics;
       if (m.exitIp == target) {
         _applyIpOrg(m, cached);
-        _egressLog(
-          '${inst.id} 出口归属缓存命中 $target（${cached.kind}），不重复查 ip-api',
-        );
+        _egressLog('${inst.id} 出口归属缓存命中 $target（${cached.kind}），不重复查 ip-api');
         notifyListeners();
       }
       return;
@@ -1716,9 +1720,7 @@ class AppState extends ChangeNotifier {
       _lastFull204[id] = now;
       if (!egressOk) {
         currentOk = false;
-        _egressLog(
-          '完整 204 复核：当前节点 $current 敲门 ${currentDelay}ms 但 204 不通',
-        );
+        _egressLog('完整 204 复核：当前节点 $current 敲门 ${currentDelay}ms 但 204 不通');
       } else {
         _egressLog('完整 204 复核：当前节点 $current 经 ${inst.port} 通');
       }
@@ -1962,10 +1964,11 @@ class AppState extends ChangeNotifier {
       return;
     }
     if (!await store.portFree(kCompatPort)) {
-      compatPortNote = L.f(
-        '兼容口 {0} 已被其它程序占用，已顺延：第一个端口继续用 {1}，新增端口从 {2} 往后排',
-        [kCompatPort, first.port, kMultiPortStart],
-      );
+      compatPortNote = L.f('兼容口 {0} 已被其它程序占用，已顺延：第一个端口继续用 {1}，新增端口从 {2} 往后排', [
+        kCompatPort,
+        first.port,
+        kMultiPortStart,
+      ]);
       _egressLog(compatPortNote);
       store.compatPortMigrated = true;
       await store.save();
@@ -1974,10 +1977,10 @@ class AppState extends ChangeNotifier {
     first.port = kCompatPort;
     store.compatPortMigrated = true;
     await store.save();
-    compatPortNote = L.f(
-      '第一个端口已换到兼容口 {0}，新增端口从 {1} 往后排',
-      [kCompatPort, kMultiPortStart],
-    );
+    compatPortNote = L.f('第一个端口已换到兼容口 {0}，新增端口从 {1} 往后排', [
+      kCompatPort,
+      kMultiPortStart,
+    ]);
     _egressLog(compatPortNote);
   }
 
@@ -2026,9 +2029,7 @@ class AppState extends ChangeNotifier {
     store.ctrlPortAligned = true;
     await store.save();
     if (changed == 0) return;
-    _egressLog(
-      '控制端口已按「端口 + 1000」对齐：$changed 个端口档案改了控制口（代理端口未动）',
-    );
+    _egressLog('控制端口已按「端口 + 1000」对齐：$changed 个端口档案改了控制口（代理端口未动）');
   }
 
   /// 迁移完成后的日常校验：只处理「两个档案控制口相同 / 控制口撞到别人的代理口」。
@@ -2066,10 +2067,7 @@ class AppState extends ChangeNotifier {
       final free = await store.suggestFreePort(from: kMultiPortStart);
       return (
         port: free,
-        note: L.f('兼容口 {0} 已被其它程序占用，已顺延到 {1}', [
-          kCompatPort,
-          free,
-        ]),
+        note: L.f('兼容口 {0} 已被其它程序占用，已顺延到 {1}', [kCompatPort, free]),
       );
     }
     return (port: await store.suggestFreePort(from: kMultiPortStart), note: '');
@@ -2318,6 +2316,13 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// 第一个端口卡片收起/展开：落盘，重启保持
+  Future<void> toggleFirstPortCollapsed() async {
+    store.firstPortCollapsed = !store.firstPortCollapsed;
+    await store.save();
+    notifyListeners();
+  }
+
   final Set<String> _mutexBusy = {};
   final Map<String, int> _mutexSwitchCount = {};
   final Map<String, int> _mutexCooldown = {};
@@ -2327,8 +2332,7 @@ class AppState extends ChangeNotifier {
 
   /// 出口 IP 互斥时的让步位次：越小越先让步。
   /// 全量（兼容口 7897）排最后 → 位次 -1；其余按端口升序，端口越大越优先保住。
-  int _mutexRank(Instance inst) =>
-      inst.port == kCompatPort ? -1 : inst.port;
+  int _mutexRank(Instance inst) => inst.port == kCompatPort ? -1 : inst.port;
 
   /// 出口 IP 互斥：把每个运行端口的真实出口 IP 放一起比，
   /// 撞了就让「没手动锁定」的那口在同地区池里换下一个节点，换完再实测，直到不重复。
@@ -2342,6 +2346,10 @@ class AppState extends ChangeNotifier {
       // 于是「自己跟自己撞出口 IP」，日志出现 `ports=单端口,单端口`。
       final ports = <Instance>[];
       for (final inst in scaleInstances) {
+        // 多实例的原规则口出口由订阅规则决定，我们换节点都改不动它：
+        // 让它当「占用者」只会把它旁边那些口反复踢来踢去（真机 22:44 香港1/香港2 连换三轮），
+        // 所以互斥不把原规则口算进来。
+        if (inst.usesOriginalRules && inst.id != kSingleId) continue;
         if (runtimeOf(inst.id).running) ports.add(inst);
       }
       final byIp = <String, List<Instance>>{};
@@ -2415,10 +2423,12 @@ class AppState extends ChangeNotifier {
           continue;
         }
         if (now < cool) continue;
-        final current = rt.metrics.node.isNotEmpty ? rt.metrics.node : rt.pool.node;
-        final cands = poolCandidates(
-          victim,
-        ).where((node) => node.name != current).toList();
+        final current = rt.metrics.node.isNotEmpty
+            ? rt.metrics.node
+            : rt.pool.node;
+        final cands = poolCandidates(victim)
+            .where((node) => node.name != current)
+            .toList();
         if (cands.isEmpty) {
           // 同上：池里没别的节点可换时也保持运行，不擅自停口
           rt.pool.error =
@@ -2585,8 +2595,9 @@ class AppState extends ChangeNotifier {
       st
         ..node = rt.metrics.node.isNotEmpty ? rt.metrics.node : rt.pool.node
         ..ip = ip
-        ..place = '${rt.metrics.exitCountry}${rt.metrics.exitCountryCode.isEmpty ? '' : ' ${rt.metrics.exitCountryCode}'}'
-            .trim()
+        ..place =
+            '${rt.metrics.exitCountry}${rt.metrics.exitCountryCode.isEmpty ? '' : ' ${rt.metrics.exitCountryCode}'}'
+                .trim()
         ..ms = rt.metrics.latencyMs;
       if (ip.isEmpty) {
         st
@@ -2865,7 +2876,8 @@ class AppState extends ChangeNotifier {
       final inst = byId[orderedIds[idx]]!;
       if (idx == 0) {
         // 兼容口：本来就在 7897，或者 7897 现在空着 → 用 7897；否则保持原口
-        final ok = inst.port == kCompatPort || await freeExternally(kCompatPort);
+        final ok =
+            inst.port == kCompatPort || await freeExternally(kCompatPort);
         targets[inst.id] = ok ? kCompatPort : inst.port;
         used.add(targets[inst.id]!);
         continue;
@@ -2907,8 +2919,9 @@ class AppState extends ChangeNotifier {
     for (final inst in store.instances) {
       if (runtimeOf(inst.id).running) reserved.add(inst.ctrlPort);
     }
-    for (final inst in [...store.instances]
-      ..sort((a, b) => a.port.compareTo(b.port))) {
+    for (final inst in [
+      ...store.instances,
+    ]..sort((a, b) => a.port.compareTo(b.port))) {
       if (runtimeOf(inst.id).running) continue;
       var cand = inst.port + 1000;
       if (cand > 65535) cand = inst.port - 1000;
@@ -2985,8 +2998,7 @@ class AppState extends ChangeNotifier {
   /// 新端口只能从 17898 起排）。
   String get _psExePath {
     final root = Platform.environment['SystemRoot'] ?? r'C:\Windows';
-    final abs =
-        '$root\\System32\\WindowsPowerShell\\v1.0\\powershell.exe';
+    final abs = '$root\\System32\\WindowsPowerShell\\v1.0\\powershell.exe';
     return File(abs).existsSync() ? abs : 'powershell';
   }
 
@@ -3101,9 +3113,7 @@ if (\$p.CommandLine -like '*instances*$instId*') {
             dnsOverride: net.dnsOverride,
             dnsServers: net.dnsServers,
           );
-          _egressLog(
-            'profile= 出站网卡「」不在线（当前在线：），本次回落自动',
-          );
+          _egressLog('profile= 出站网卡「」不在线（当前在线：），本次回落自动');
         }
       }
 
@@ -3134,7 +3144,9 @@ if (\$p.CommandLine -like '*instances*$instId*') {
           // 根因是这里找不到匹配就回退到 ruleProfileId（上一次的 Kitty）。
           // 单端口换了订阅，就必须按新订阅算；找不到 profile 就是「没有整包」，
           // 不许拿旧订阅顶替，也不许让标签滞后。
-          if (profile == null && singleSource.isEmpty && inst.ruleProfileId.isNotEmpty) {
+          if (profile == null &&
+              singleSource.isEmpty &&
+              inst.ruleProfileId.isNotEmpty) {
             for (final item in store.profiles) {
               if (item.id == inst.ruleProfileId) profile = item;
             }
@@ -3170,12 +3182,14 @@ if (\$p.CommandLine -like '*instances*$instId*') {
             }
             // 组名/节点名对不上：必须报出来（不静默丢规则），但用修正后的配置照常启动，
             // 否则一条带 emoji 组名的订阅会让整个端口永远起不来。
-            packageIssueText = '订阅整包有话要说：${res.issues.take(3).join('；')}'
+            packageIssueText =
+                '订阅整包有话要说：${res.issues.take(3).join('；')}'
                 '${res.issues.length > 3 ? '（共 ${res.issues.length} 条）' : ''}';
           }
           configText = res.text;
           if (inst.id == kSingleId) {
-            singleRuleNote = '规则来源：订阅整包「${profile?.name ?? ''}」· '
+            singleRuleNote =
+                '规则来源：订阅整包「${profile?.name ?? ''}」· '
                 '${pkg.ruleCount} 条规则 / ${pkg.groupCount} 个组'
                 '${pkg.providerCount > 0 ? ' / ${pkg.providerCount} 个规则集' : ''}'
                 '${pkg.hasDns ? ' / 含订阅 DNS' : ''}'
@@ -3572,12 +3586,7 @@ if (\$p.CommandLine -like '*instances*$instId*') {
     // AUTO 持久模式下不写手动锁：启动恢复不许把「自动」改成「手动」
     if (want.isNotEmpty) {
       try {
-        await selectNode(
-          kSingleId,
-          group,
-          want,
-          lockManual: !store.singleAuto,
-        );
+        await selectNode(kSingleId, group, want, lockManual: !store.singleAuto);
       } catch (_) {
         // 上次的节点可能已经从订阅里消失了，忽略
       }
@@ -3629,10 +3638,7 @@ if (\$p.CommandLine -like '*instances*$instId*') {
       final groups = await proxies(kSingleId, includeGlobal: true);
       final g = groups.where((x) => x.name == group).firstOrNull;
       candidates = (g?.all ?? const <String>[])
-          .where(
-            (n) =>
-                !_isInfoNodeName(n) && n != 'DIRECT' && n != 'REJECT',
-          )
+          .where((n) => !_isInfoNodeName(n) && n != 'DIRECT' && n != 'REJECT')
           .toList();
     } catch (_) {
       return;
@@ -3664,12 +3670,7 @@ if (\$p.CommandLine -like '*instances*$instId*') {
       if (!rt.running) return;
       tried++;
       try {
-        await selectNode(
-          kSingleId,
-          group,
-          name,
-          lockManual: !store.singleAuto,
-        );
+        await selectNode(kSingleId, group, name, lockManual: !store.singleAuto);
       } catch (_) {
         continue;
       }
@@ -3723,7 +3724,9 @@ if (\$p.CommandLine -like '*instances*$instId*') {
   Future<void> saveSites(List<SiteProbe> list) async {
     store.sites
       ..clear()
-      ..addAll([for (final s in list) {'name': s.name, 'url': s.url}]);
+      ..addAll([
+        for (final s in list) {'name': s.name, 'url': s.url},
+      ]);
     await store.save();
     // 站点换了，旧结果全部作废，免得张冠李戴
     siteResults.clear();
@@ -3778,8 +3781,10 @@ if (\$p.CommandLine -like '*instances*$instId*') {
     // 下一行是「顶层键」才算段落结束（形如 `proxy-groups:`）。
     // 注意订阅里的列表项是顶格写的 `- {name: ...}`，不能用「行首非空白」判断，
     // 否则刚进 proxies 就被截断，一个节点都读不出来（0.4.42 真机踩到）。
-    final stop =
-        RegExp(r'^[A-Za-z][A-Za-z0-9_-]*:', multiLine: true).firstMatch(rest);
+    final stop = RegExp(
+      r'^[A-Za-z][A-Za-z0-9_-]*:',
+      multiLine: true,
+    ).firstMatch(rest);
     return stop == null ? rest : rest.substring(0, stop.start);
   }
 
@@ -3819,9 +3824,7 @@ if (\$p.CommandLine -like '*instances*$instId*') {
       }
     }
 
-    await Future.wait([
-      for (var k = 0; k < concurrency; k++) worker(),
-    ]);
+    await Future.wait([for (var k = 0; k < concurrency; k++) worker()]);
     notifyListeners();
     return Map<String, int>.from(rt.pool.delays);
   }
@@ -3913,7 +3916,9 @@ if (\$p.CommandLine -like '*instances*$instId*') {
           ? 20000
           : min * 60000;
       if (now - _autoReviewAt < waitMs) return;
-      unawaited(autoSwitchSingle(reason: '当前节点失效（${node.isEmpty ? '空' : node}）'));
+      unawaited(
+        autoSwitchSingle(reason: '当前节点失效（${node.isEmpty ? '空' : node}）'),
+      );
       return;
     }
     if (min <= 0) return; // 定时任务关着：不周期测延迟
@@ -3978,7 +3983,9 @@ if (\$p.CommandLine -like '*instances*$instId*') {
       }
       if (!await _probe204(inst, timeoutMs: 6000)) {
         rt.pool.delays[name] = -1;
-        _egressLog('AUTO 候选「$name」敲门 ${delays[name]}ms 但经 ${inst.port} 204 不通，换下一个');
+        _egressLog(
+          'AUTO 候选「$name」敲门 ${delays[name]}ms 但经 ${inst.port} 204 不通，换下一个',
+        );
         continue;
       }
       confirmed = name;
@@ -4012,7 +4019,8 @@ if (\$p.CommandLine -like '*instances*$instId*') {
       ..region = regionOf(confirmed)
       ..error = ''
       ..switchReason = 'AUTO：敲门 ${delays[confirmed]}ms 最快且 204 已确认'
-      ..why = 'AUTO（$reason）：从「${prev.isEmpty ? '—' : prev}」切到敲门 ${delays[confirmed]}ms 最快的节点';
+      ..why =
+          'AUTO（$reason）：从「${prev.isEmpty ? '—' : prev}」切到敲门 ${delays[confirmed]}ms 最快的节点';
     rt.metrics
       ..node = confirmed
       ..nodeType = 'auto'
@@ -4072,9 +4080,7 @@ if (\$p.CommandLine -like '*instances*$instId*') {
       final again = await _singleGroupNodes();
       if (again.length <= nodes.length) break;
     }
-    _egressLog(
-      '启动首轮敲门：整订阅逐个敲门完成（名单 $lastCount 个节点，本轮共敲 ${knocked.length} 个）',
-    );
+    _egressLog('启动首轮敲门：整订阅逐个敲门完成（名单 $lastCount 个节点，本轮共敲 ${knocked.length} 个）');
     try {
       await _ensureSingleExitIp();
     } catch (_) {}
@@ -4452,7 +4458,25 @@ if (\$p.CommandLine -like '*instances*$instId*') {
         label: L.s('单端口'),
       );
     }
-    // 多实例：优先挑「节点池没报错」的那个端口来测。
+    // 多实例：默认用第一个端口（兼容口 7897）的出口去测；
+    // 用户自己选过别的口（store.sitesPortId）就按选的走，选的口没在跑再退回默认。
+    ({int port, String node, String label})? targetOf(Instance inst) {
+      final rt = runtimeOf(inst.id);
+      if (!rt.running) return null;
+      return (port: inst.port, node: rt.pool.node, label: inst.name);
+    }
+
+    final wanted = store.sitesPortId.isNotEmpty
+        ? store.sitesPortId
+        : (store.orderedInstances.isEmpty
+              ? ''
+              : store.orderedInstances.first.id);
+    for (final inst in store.instances) {
+      if (inst.id != wanted) continue;
+      final picked = targetOf(inst);
+      if (picked != null) return picked;
+    }
+    // 指定的口没在跑：优先挑「节点池没报错」的那个端口来测。
     // 以前直接取第一个在跑的，如果它正好是「无可用节点」的实例，九站会全红——
     // 那是死端口的结果，不是站点不通，等于把用户带到错误结论上。
     ({int port, String node, String label})? fallback;
@@ -4464,6 +4488,15 @@ if (\$p.CommandLine -like '*instances*$instId*') {
       fallback ??= target;
     }
     return fallback;
+  }
+
+  /// 站点连通性改走哪个端口（实例 id；空 = 默认第一个端口）。
+  /// 用户 2026-12-29：默认吃第一个端口的出口，也要能自己挑别的口。
+  Future<void> setSitesPortId(String id) async {
+    store.sitesPortId = id;
+    sitesNextAt = 0;
+    await store.save();
+    notifyListeners();
   }
 
   /// 手动「检测」与到期自动检测都走这里：结果、测的端口、下次到期时间统一记账。
@@ -4568,12 +4601,16 @@ if (\$p.CommandLine -like '*instances*$instId*') {
   /// 只看真实状态：接管紫必须「开关开 + 注册表真指向本应用 + 有端口在跑」。
   String get trayState {
     final starting =
-        singleStarting || scaleInstances.any((i) => runtimeOf(i.id).status == InstStatus.starting);
+        singleStarting ||
+        scaleInstances.any(
+          (i) => runtimeOf(i.id).status == InstStatus.starting,
+        );
     if (starting) return 'starting';
     // 接管开着但系统设置被抢走 / 全停 → 异常（红），不能装紫
     if (store.systemTakeover &&
         (!systemPointsToUs ||
-            (alivePorts.isEmpty && runtimeOf(kSingleId).status == InstStatus.stopped))) {
+            (alivePorts.isEmpty &&
+                runtimeOf(kSingleId).status == InstStatus.stopped))) {
       return 'error';
     }
     final anyError =
@@ -4840,8 +4877,7 @@ if (\$p.CommandLine -like '*instances*$instId*') {
     await store.save();
     if (wasAuto) {
       _egressLog('手动选择「$node」，AUTO 已退出（改成手动锁定；点 AUTO 可恢复自动选优）');
-      runtimeOf(kSingleId)
-        .pool
+      runtimeOf(kSingleId).pool
         ..why = '手动选择「$node」，AUTO 已退出（点 AUTO 恢复）'
         ..switchReason = '手动选择「$node」，AUTO 已退出';
       notifyListeners();
@@ -4858,7 +4894,9 @@ if (\$p.CommandLine -like '*instances*$instId*') {
     if (!singleRunning || node.isEmpty) return;
     try {
       await knockAllNodes(kSingleId, nodes: [node]);
-      _egressLog('手动切到「$node」：按需测延迟 ${runtimeOf(kSingleId).pool.delays[node]}ms');
+      _egressLog(
+        '手动切到「$node」：按需测延迟 ${runtimeOf(kSingleId).pool.delays[node]}ms',
+      );
     } catch (_) {}
   }
 
@@ -4881,7 +4919,10 @@ if (\$p.CommandLine -like '*instances*$instId*') {
 
   // ------------------------------------------------------------ 节点
 
-  Future<List<ProxyGroup>> proxies(String id, {bool includeGlobal = false}) async {
+  Future<List<ProxyGroup>> proxies(
+    String id, {
+    bool includeGlobal = false,
+  }) async {
     final inst = _lookup(id);
     if (inst == null) throw StateError('实例不存在');
     final data = await KernelApi.request(inst, '/proxies', timeoutMs: 4000);
@@ -4955,6 +4996,11 @@ if (\$p.CommandLine -like '*instances*$instId*') {
     final inst = _lookup(id);
     if (inst == null) throw StateError('实例不存在');
     if (node.isEmpty) throw StateError('节点名为空');
+    // 多实例的原规则口：搬订阅整包跑，出口由订阅规则/策略组决定，
+    // 手动 PUT PROXY 既改不了出口，还常因节点不在组里被内核回 400。
+    if (inst.usesOriginalRules && id != kSingleId && lockManual) {
+      throw StateError('原规则口出口由订阅决定，不能手动切节点');
+    }
     final rt = runtimeOf(id);
     // 1) 看这个组是什么类型：自动组不接受手动选节点
     final before = await KernelApi.request(inst, '/proxies', timeoutMs: 4000);
@@ -5027,9 +5073,7 @@ if (\$p.CommandLine -like '*instances*$instId*') {
       ..node = node
       ..region = regionOf(node)
       ..error = ''
-      ..why = lockManual
-          ? '手动选择：点「自动」恢复选优'
-          : '自动切到「$node」（自动模式未退出）';
+      ..why = lockManual ? '手动选择：点「自动」恢复选优' : '自动切到「$node」（自动模式未退出）';
     rt.metrics
       ..exitIp = ''
       ..exitCountry = ''
@@ -5048,6 +5092,12 @@ if (\$p.CommandLine -like '*instances*$instId*') {
   Future<void> setAutoMode(String id) async {
     final inst = _lookup(id);
     if (inst == null) throw StateError('实例不存在');
+    // 多实例里跑「原规则」的口，配置里是订阅自己的策略组，没有 AUTO 这个成员，
+    // PUT /proxies/PROXY {"name":"AUTO"} 会被内核回 400 proxy not exist（真机 22:46）。
+    // 出口本来就由订阅规则决定，这里直接挡掉，别让界面点了报 400。
+    if (inst.usesOriginalRules && id != kSingleId) {
+      throw StateError('原规则口没有 AUTO，出口由订阅规则决定');
+    }
     final rt = runtimeOf(id);
     await KernelApi.request(
       inst,
@@ -5390,8 +5440,10 @@ if (\$p.CommandLine -like '*instances*$instId*') {
     }
     const width = 8;
     for (var i = 0; i < knockTargets.length; i += width) {
-      final chunk =
-          knockTargets.sublist(i, min(i + width, knockTargets.length));
+      final chunk = knockTargets.sublist(
+        i,
+        min(i + width, knockTargets.length),
+      );
       final got = await Future.wait(
         chunk.map((name) async {
           final node = _pool.byName(name);
@@ -5681,9 +5733,7 @@ if (\$p.CommandLine -like '*instances*$instId*') {
               ..lockMiss = 0
               ..error = ''
               ..why = '';
-            _egressLog(
-              '$id 手动节点「$want」连续 $miss 次不通 → 已自动解锁，回同地区自动选优',
-            );
+            _egressLog('$id 手动节点「$want」连续 $miss 次不通 → 已自动解锁，回同地区自动选优');
             notifyListeners();
           } else {
             rt.pool
@@ -5708,8 +5758,7 @@ if (\$p.CommandLine -like '*instances*$instId*') {
           all.contains(pinned) &&
           !prefs.isBlocked(pinned)) {
         if (await _measureViaPort(inst, rt, pinned, timeoutMs: 2500) > 0 &&
-            (await _probe204(inst) ||
-                await _probe204(inst, timeoutMs: 8000))) {
+            (await _probe204(inst) || await _probe204(inst, timeoutMs: 8000))) {
           await checkIp(id, silent: true, fast: true);
           rt.pool
             ..error = ''
@@ -5733,9 +5782,7 @@ if (\$p.CommandLine -like '*instances*$instId*') {
             ..lockMiss = 0
             ..error = ''
             ..why = '';
-          _egressLog(
-            '$id 钉住节点「$pinned」连续 $miss 次不通 → 已自动解锁，回同地区自动选优',
-          );
+          _egressLog('$id 钉住节点「$pinned」连续 $miss 次不通 → 已自动解锁，回同地区自动选优');
           notifyListeners();
         } else {
           rt.pool
@@ -5832,13 +5879,23 @@ if (\$p.CommandLine -like '*instances*$instId*') {
           await checkIp(id, silent: true, fast: true);
         }
         if (rt.metrics.exitIp.isNotEmpty) {
-          final code = rt.metrics.exitCountryCode;
-          final want = regionOf(now);
-          final mismatch = !exitMatches(rt, now);
+          final code = rt.metrics.exitCountryCode.toUpperCase();
+          final want = regionOf(now).toUpperCase();
+          // 用户 2026-12-30 01:27：之前这里用 exitMatches()，它额外要求
+          // metrics.exitNode == now（出口 IP 必须由这个节点名测出来）。
+          // 自动换节点时名字早变了、出口 IP 还是上一节点测的，于是出现
+          // 「标称 HK，实际 HK：地区不一致」这种自相矛盾的红字。
+          // 地区是否一致只比两边地区码；节点身份不符交给「出口待复核」那套处理。
+          // 出口国家码还没查到时（ip-api 未回/限频）不能算不一致：
+          // 真机 01:36 香港2 就是 code 为空被标红成「标称 HK，实际 ：地区不一致」。
+          final sameRegion =
+              want == kRegionOther.toUpperCase() ||
+              isRelayNode(now) ||
+              code.isEmpty ||
+              code == want;
+          final mismatch = !sameRegion;
           rt.pool
-            ..error = mismatch
-                ? '「$now」标称 $want，实际 $code：地区不一致，端口可用但地区不受控'
-                : ''
+            ..error = mismatch ? '「$now」标称 $want，实际 $code：地区不一致，端口可用但地区不受控' : ''
             ..record(now, true);
           if (rt.pool.why.isEmpty || rt.pool.why.contains('正在逐个试')) {
             rt.pool.why = whyFor(now);
@@ -6415,4 +6472,3 @@ class PortRetestState {
   bool get running => status == 'queued' || status == 'probing';
   bool get failed => status == 'fail';
 }
-

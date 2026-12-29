@@ -43,12 +43,8 @@ class _AboutPage extends StatelessWidget {
         L.f('最新版本：{0}', [rel.tag]),
         if (newer)
           rel.setupUrl == null
-              ? L.f('有新版本 {0}：这个发版没有可下载的安装包，只能去发版页。', [
-                  rel.tag,
-                ])
-              : L.f('有新版本 {0}：可以直接下载到本地，装完覆盖安装即可（配置与订阅沿用）。', [
-                  rel.tag,
-                ])
+              ? L.f('有新版本 {0}：这个发版没有可下载的安装包，只能去发版页。', [rel.tag])
+              : L.f('有新版本 {0}：可以直接下载到本地，装完覆盖安装即可（配置与订阅沿用）。', [rel.tag])
         else
           L.s('已经是最新版本。'),
         L.s('版本来自本仓库的 GitHub Releases，只作提示。'),
@@ -62,19 +58,18 @@ class _AboutPage extends StatelessWidget {
     if (!context.mounted) return;
     await showDialog<void>(
       context: context,
-      builder: (ctx) => _UpdateDialog(
-        state: state,
-        rel: rel,
-        newer: newer,
-        lines: lines,
-      ),
+      builder: (ctx) =>
+          _UpdateDialog(state: state, rel: rel, newer: newer, lines: lines),
     );
   }
 
   /// 用系统默认浏览器打开链接（rundll32 注册的 URL 协议处理，不依赖额外插件）
   static Future<void> _openUrl(String url) async {
     try {
-      await Process.run('rundll32', <String>['url.dll,FileProtocolHandler', url]);
+      await Process.run('rundll32', <String>[
+        'url.dll,FileProtocolHandler',
+        url,
+      ]);
     } catch (_) {}
   }
 
@@ -139,7 +134,10 @@ class _AboutPage extends StatelessWidget {
                         spacing: MphSpace.s6,
                         runSpacing: MphSpace.xs,
                         children: [
-                          _Tag(text: L.f('版本 {0}', [_versionText]), color: kAccent),
+                          _Tag(
+                            text: L.f('版本 {0}', [_versionText]),
+                            color: kAccent,
+                          ),
                           _Tag(text: L.f('构建 {0}', [_builtAt()]), color: kIdle),
                           _Tag(
                             text: state.kernelOk
@@ -148,7 +146,9 @@ class _AboutPage extends StatelessWidget {
                             color: state.kernelOk ? kGreen : kRed,
                           ),
                           _Tag(
-                            text: state.singleMode ? L.s('单端口模式') : L.s('多实例模式'),
+                            text: state.singleMode
+                                ? L.s('单端口模式')
+                                : L.s('多实例模式'),
                             color: kIdle,
                           ),
                         ],
@@ -210,10 +210,7 @@ class _AboutPage extends StatelessWidget {
                   ? L.s('自动定位（同目录 bin\\mihomo.exe）')
                   : state.kernelPath,
             ),
-            _KvRow(
-              label: L.s('应用进程'),
-              value: 'PID $pid',
-            ),
+            _KvRow(label: L.s('应用进程'), value: 'PID $pid'),
             // 系统版本必须来自真实来源（RtlGetVersion + 注册表 CurrentVersion），
             // 不能拿 Dart/Flutter 运行时版本、兼容模式里的旧版本号或内核版本冒充。
             _KvRow(
@@ -225,7 +222,9 @@ class _AboutPage extends StatelessWidget {
             // 安装包声明的目标系统与架构写在这里：不支持的（32 位 / ARM / Win7、8）明说不支持。
             _KvRow(
               label: L.s('支持的系统'),
-              value: L.s('Windows 10 1809 及以上 / Windows 11，仅 x64；不支持 32 位、ARM64、Windows 7 / 8'),
+              value: L.s(
+                'Windows 10 1809 及以上 / Windows 11，仅 x64；不支持 32 位、ARM64、Windows 7 / 8',
+              ),
             ),
           ],
         ),
@@ -306,8 +305,7 @@ class _UpdateDialogState extends State<_UpdateDialog> {
     return p.join(widget.state.store.dataDir, 'update');
   }
 
-  static String _mb(int bytes) =>
-      (bytes / (1024 * 1024)).toStringAsFixed(1);
+  static String _mb(int bytes) => (bytes / (1024 * 1024)).toStringAsFixed(1);
 
   Future<void> _download() async {
     final rel = widget.rel;
@@ -415,10 +413,7 @@ class _UpdateDialogState extends State<_UpdateDialog> {
                 const SizedBox(height: MphSpace.s6),
                 Text(
                   _total > 0
-                      ? L.f('正在下载：{0} / {1} MB', [
-                          _mb(_got),
-                          _mb(_total),
-                        ])
+                      ? L.f('正在下载：{0} / {1} MB', [_mb(_got), _mb(_total)])
                       : L.f('正在下载：{0} MB', [_mb(_got)]),
                   style: TextStyle(
                     color: kTextDim,
@@ -429,10 +424,7 @@ class _UpdateDialogState extends State<_UpdateDialog> {
               if (_saved.isNotEmpty) ...[
                 Text(
                   L.s('已下载到本地，可以直接安装：'),
-                  style: TextStyle(
-                    color: kGreen,
-                    fontSize: MphTextSize.micro,
-                  ),
+                  style: TextStyle(color: kGreen, fontSize: MphTextSize.micro),
                 ),
                 const SizedBox(height: 2),
                 SelectableText(
@@ -478,10 +470,7 @@ class _UpdateDialogState extends State<_UpdateDialog> {
             child: Text(L.s('打开发版页')),
           ),
         if (canDownload && !_busy && _saved.isEmpty)
-          FilledButton.tonal(
-            onPressed: _download,
-            child: Text(L.s('下载到本地')),
-          ),
+          FilledButton.tonal(onPressed: _download, child: Text(L.s('下载到本地'))),
       ],
     );
   }
@@ -532,4 +521,3 @@ class _KvRow extends StatelessWidget {
     );
   }
 }
-

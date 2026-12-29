@@ -21,6 +21,7 @@ class _SpeedPageState extends State<_SpeedPage> {
   int _seconds = 8;
   int _progressBytes = 0;
   int _progressMs = 0;
+
   /// 延迟读全局 pool.delays：各页共用同一份结果，切页/切语言不丢
   /// （用户 2026-12-28 01:37 第 3 条）
   Map<String, int>? get _delays {
@@ -298,9 +299,15 @@ class _SpeedPageState extends State<_SpeedPage> {
             _error.isNotEmpty
                 ? _error
                 : (_running
-                      ? L.f('已下载 {0} · {1}s', [fmtBytes(_progressBytes), (_progressMs / 1000).toStringAsFixed(1)])
+                      ? L.f('已下载 {0} · {1}s', [
+                          fmtBytes(_progressBytes),
+                          (_progressMs / 1000).toStringAsFixed(1),
+                        ])
                       : (_result != null
-                            ? L.f('下载 {0} / {1}s', [fmtBytes(_result!.bytes), (_result!.ms / 1000).toStringAsFixed(1)])
+                            ? L.f('下载 {0} / {1}s', [
+                                fmtBytes(_result!.bytes),
+                                (_result!.ms / 1000).toStringAsFixed(1),
+                              ])
                             : L.s('待测'))),
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
@@ -359,9 +366,7 @@ class _SpeedPageState extends State<_SpeedPage> {
           MphEmptyRow(
             icon: Icons.network_ping_rounded,
             title: L.s('还没测过'),
-            message: instances.isEmpty
-                ? L.s('先启动端口')
-                : '',
+            message: instances.isEmpty ? L.s('先启动端口') : '',
           )
         else ...[
           if (wide)
@@ -408,7 +413,7 @@ class _SpeedPageState extends State<_SpeedPage> {
     // 用户 2026-12-27 实测：测速页以前只有节点延迟和下载测速，没有网站连通。
     final siteCard = ConstrainedBox(
       constraints: const BoxConstraints(maxHeight: 268),
-      child: SingleChildScrollView(child: _SiteProbeCard(state: state)),
+      child: MphWheelScroll(step: 40, child: _SiteProbeCard(state: state)),
     );
 
     // 宽屏：下载卡按内容高，延迟卡有数据时吃满剩余高度；没测时两张都按内容高，
@@ -419,10 +424,7 @@ class _SpeedPageState extends State<_SpeedPage> {
             children: [
               downloadCard,
               const SizedBox(height: MphSpace.md),
-              if (delays != null)
-                Expanded(child: delayCard)
-              else
-                delayCard,
+              if (delays != null) Expanded(child: delayCard) else delayCard,
               const SizedBox(height: MphSpace.md),
               siteCard,
             ],
@@ -502,6 +504,7 @@ class _SpeedTestDialogState extends State<_SpeedTestDialog> {
   SpeedResult? _result;
   String _error = '';
   bool _delayRunning = false;
+
   /// 同上：弹窗也读全局那一份，不另存
   Map<String, int>? get _delays {
     final map = widget.state.runtimeOf(widget.inst.id).pool.delays;
@@ -616,7 +619,11 @@ class _SpeedTestDialogState extends State<_SpeedTestDialog> {
                         _error.isNotEmpty
                             ? _error
                             : (_result != null
-                                  ? L.f('{0} · {1}s · 端口 {2}', [fmtBytes(_result!.bytes), (_result!.ms / 1000).toStringAsFixed(1), widget.inst.port])
+                                  ? L.f('{0} · {1}s · 端口 {2}', [
+                                      fmtBytes(_result!.bytes),
+                                      (_result!.ms / 1000).toStringAsFixed(1),
+                                      widget.inst.port,
+                                    ])
                                   : ''),
                         style: TextStyle(
                           color: _error.isNotEmpty ? kRed : kTextDim,
@@ -680,8 +687,3 @@ class _SpeedTestDialogState extends State<_SpeedTestDialog> {
     );
   }
 }
-
-
-
-
-

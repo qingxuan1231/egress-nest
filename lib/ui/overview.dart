@@ -134,8 +134,7 @@ class _OverviewState extends State<_Overview> {
     // 之前只有单端口走 fill，多实例整页跟着滚，档案区永远做不到固定表头。
     // 多实例给更宽的断点（三卡并排各要 ~380），窗口不够就退回窄窗单列整页滚。
     final fill =
-        mq.width >= (single ? 1000 : 1200) &&
-        mq.height >= (single ? 860 : 900);
+        mq.width >= (single ? 1000 : 1200) && mq.height >= (single ? 860 : 900);
     return MphPage(
       fill: fill,
       fillBody: fill
@@ -246,7 +245,10 @@ class _MultiBody extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  Text(L.s('全局流量'), style: Theme.of(context).textTheme.titleSmall),
+                  Text(
+                    L.s('全局流量'),
+                    style: Theme.of(context).textTheme.titleSmall,
+                  ),
                   const SizedBox(width: MphSpace.sm),
                   Expanded(
                     child: MphLive(
@@ -261,7 +263,10 @@ class _MultiBody extends StatelessWidget {
                   MphLive(
                     state: state,
                     builder: (context) => MphNum.text(
-                      L.f('累计 ↓ {0}  ↑ {1}', [fmtBytes(state.totalDownAll), fmtBytes(state.totalUpAll)]),
+                      L.f('累计 ↓ {0}  ↑ {1}', [
+                        fmtBytes(state.totalDownAll),
+                        fmtBytes(state.totalUpAll),
+                      ]),
                       size: MphTextSize.micro,
                       weight: FontWeight.w400,
                       color: kTextFaint,
@@ -280,13 +285,21 @@ class _MultiBody extends StatelessWidget {
         ),
       );
     }
+
     final trafficCard = trafficCardOf();
 
     // 卡内正文（标题固定、正文卡内滚）：三卡等高时也不溢出、不留半行
+    // 用户 2026-12-30 00:14：这张卡下半截是空的，把空白收挤。
+    // 上半组（PAC + 端口指标）贴顶，下半组（接管 + 注册表 + 按钮）贴底，
+    // 中间的空白由 spaceBetween 吸收，卡内不再留一坨空底。
     Widget localBody() => Column(
       crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
             _CopyRow(
               label: 'PAC',
               value: '127.0.0.1:${state.pacPort}',
@@ -299,27 +312,59 @@ class _MultiBody extends StatelessWidget {
               },
             ),
             const SizedBox(height: MphSpace.s6),
+            // 第一个端口卡片的收起/展开就在这一块（用户 2026-12-29 23:07）：
+            // 绿框 = 第一个端口在跑，灰框 = 已停止；收起时名字和出口 IP 并到同一行。
             MphLive(
               state: state,
-              builder: (context) => MphRow(
-                wrap: true,
-                spacing: MphSpace.s6,
-                children: [
-                  _StatPill(
-                    label: L.s('运行中'),
-                    value:
-                        '${state.runningCount} / ${state.scaleInstances.length}',
-                    icon: Icons.play_circle_outline_rounded,
-                  ),
-                  _StatPill(
-                    label: L.s('连接'),
-                    value: '${state.connsTotal}',
-                    icon: Icons.link_rounded,
-                  ),
-                ],
-              ),
+              builder: (context) {
+                final ordered = state.store.orderedInstances;
+                if (ordered.isEmpty) return const SizedBox.shrink();
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // 收起/展开按钮就贴在这一行右端，不再单占一行留白
+                    Row(
+                      children: [
+                        // 窄卡时两个指标自己换行，不把右边按钮挤出去
+                        Expanded(
+                          child: Wrap(
+                            spacing: MphSpace.s6,
+                            runSpacing: MphSpace.xs,
+                            children: [
+                              _StatPill(
+                                label: L.s('运行中'),
+                                value:
+                                    '${state.runningCount} / ${state.scaleInstances.length}',
+                                icon: Icons.play_circle_outline_rounded,
+                              ),
+                              _StatPill(
+                                label: L.s('连接'),
+                                value: '${state.connsTotal}',
+                                icon: Icons.link_rounded,
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: MphSpace.s6),
+                        _FirstPortToggle(state: state),
+                      ],
+                    ),
+                    // 收起时名字和出口 IP 铺满一行，紧贴在按钮下面
+                    if (state.store.firstPortCollapsed) ...[
+                      const SizedBox(height: MphSpace.xs),
+                      _FirstPortInline(state: state, inst: ordered.first),
+                    ],
+                  ],
+                );
+              },
             ),
             const SizedBox(height: MphSpace.sm),
+          ],
+        ),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
             // 系统层：PAC 只是「接口」，不等于接管系统网络。这里把两件事分开说清楚，
             // 默认谁都不写注册表；只有打开「接管」才动系统设置，关掉还原原值。
             const Divider(height: 1),
@@ -343,9 +388,7 @@ class _MultiBody extends StatelessWidget {
                     : null;
                 final String note;
                 if (hijacked) {
-                  note = L.s(
-                    '被守护进程改回，点「重新接管」',
-                  );
+                  note = L.s('被守护进程改回，点「重新接管」');
                 } else if (on && !hasPorts) {
                   note = L.s('没有端口在跑：PAC 不指出口');
                 } else if (effective) {
@@ -367,9 +410,7 @@ class _MultiBody extends StatelessWidget {
                           text: effective
                               ? L.s('已生效')
                               : (on ? L.s('未生效') : L.s('未接管')),
-                          color: effective
-                              ? kGreen
-                              : (on ? kRed : kIdle),
+                          color: effective ? kGreen : (on ? kRed : kIdle),
                           icon: effective
                               ? Icons.verified_rounded
                               : (on
@@ -398,18 +439,23 @@ class _MultiBody extends StatelessWidget {
                       Text(
                         red,
                         maxLines: 3,
-                        style: TextStyle(color: kRed, fontSize: MphTextSize.micro),
+                        style: TextStyle(
+                          color: kRed,
+                          fontSize: MphTextSize.micro,
+                        ),
                       ),
-                    Text(
-                      note,
-                      maxLines: 2,
-                      style: TextStyle(
-                        color: hijacked
-                            ? kRed
-                            : (on && !hasPorts ? kWarn : kTextFaint),
-                        fontSize: MphTextSize.micro,
+                    // 空说明不占一行：卡片本来就紧，别留空行
+                    if (note.isNotEmpty)
+                      Text(
+                        note,
+                        maxLines: 2,
+                        style: TextStyle(
+                          color: hijacked
+                              ? kRed
+                              : (on && !hasPorts ? kWarn : kTextFaint),
+                          fontSize: MphTextSize.micro,
+                        ),
                       ),
-                    ),
                     // 端口全停时接管被自动关掉的那一句：必须写在界面上，
                     // 不能让用户以为开关自己坏了
                     if (state.takeoverNote.isNotEmpty)
@@ -467,64 +513,65 @@ class _MultiBody extends StatelessWidget {
                     // 这里只说清「这些域名现在被拒绝」，不再吓人说浏览器连不上
                     if (dead.isNotEmpty)
                       Text(
-                        L.f('{0} 未运行，域名被拒', [
-                          dead.join('、'),
-                        ]),
+                        L.f('{0} 未运行，域名被拒', [dead.join('、')]),
                         maxLines: 2,
                         style: TextStyle(
                           color: kWarn,
                           fontSize: MphTextSize.micro,
                         ),
                       ),
-                    const SizedBox(height: 2),
-                    Wrap(
-                      spacing: 2,
-                      children: [
-                        TextButton(
-                          onPressed: () {
-                            Clipboard.setData(
-                              ClipboardData(text: state.pacAllUrl),
-                            );
-                            toast(context, L.f('已复制 PAC 地址：{0}', [state.pacAllUrl]));
-                          },
-                          style: _miniBtn,
-                          child: Text(L.s('复制 PAC 地址')),
-                        ),
-                        TextButton(
-                          onPressed: () {
-                            final port = state.singleMode
-                                ? state.store.singlePort
-                                : (state.scaleInstances.isEmpty
-                                      ? state.store.singlePort
-                                      : state.scaleInstances.first.port);
-                            Clipboard.setData(
-                              ClipboardData(text: '127.0.0.1:$port'),
-                            );
-                            toast(context, L.f('已复制代理地址 127.0.0.1:{0}', [port]));
-                          },
-                          style: _miniBtn,
-                          child: Text(L.s('复制代理地址')),
-                        ),
-                        TextButton(
-                          onPressed: () async {
-                            final msg = await state.takeoverSystem(
-                              port: state.singleMode
-                                  ? state.store.singlePort
-                                  : (state.scaleInstances.isEmpty
-                                        ? state.store.singlePort
-                                        : state.scaleInstances.first.port),
-                            );
-                            if (context.mounted) toast(context, msg);
-                          },
-                          style: _miniBtn,
-                          child: Text(L.s('接管为固定端口')),
-                        ),
-                      ],
-                    ),
                   ],
                 );
               },
             ),
+          ],
+        ),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Wrap(
+              spacing: 2,
+              children: [
+                TextButton(
+                  onPressed: () {
+                    Clipboard.setData(ClipboardData(text: state.pacAllUrl));
+                    toast(context, L.f('已复制 PAC 地址：{0}', [state.pacAllUrl]));
+                  },
+                  style: _miniBtn,
+                  child: Text(L.s('复制 PAC 地址')),
+                ),
+                TextButton(
+                  onPressed: () {
+                    final port = state.singleMode
+                        ? state.store.singlePort
+                        : (state.scaleInstances.isEmpty
+                              ? state.store.singlePort
+                              : state.scaleInstances.first.port);
+                    Clipboard.setData(ClipboardData(text: '127.0.0.1:$port'));
+                    toast(context, L.f('已复制代理地址 127.0.0.1:{0}', [port]));
+                  },
+                  style: _miniBtn,
+                  child: Text(L.s('复制代理地址')),
+                ),
+                TextButton(
+                  onPressed: () async {
+                    final msg = await state.takeoverSystem(
+                      port: state.singleMode
+                          ? state.store.singlePort
+                          : (state.scaleInstances.isEmpty
+                                ? state.store.singlePort
+                                : state.scaleInstances.first.port),
+                    );
+                    if (context.mounted) toast(context, msg);
+                  },
+                  style: _miniBtn,
+                  child: Text(L.s('接管为固定端口')),
+                ),
+              ],
+            ),
+          ],
+        ),
       ],
     );
     // 等高形态（多实例仪表盘三卡并列）：标题固定，正文卡内滚，卡底边永远抵到行底
@@ -544,7 +591,18 @@ class _MultiBody extends StatelessWidget {
                     child: Scrollbar(
                       thickness: 6,
                       radius: const Radius.circular(3),
-                      child: SingleChildScrollView(child: localBody()),
+                      // 底线拉到可用高度：两组内容一贴顶一贴底，中间空白收掉
+                      child: LayoutBuilder(
+                        builder: (context, box) => MphWheelScroll(
+                          step: 40,
+                          child: ConstrainedBox(
+                            constraints: BoxConstraints(
+                              minHeight: box.maxHeight,
+                            ),
+                            child: localBody(),
+                          ),
+                        ),
+                      ),
                     ),
                   ),
                 ],
@@ -621,10 +679,7 @@ class _MultiBody extends StatelessWidget {
                 inst.name,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: MphTextSize.micro,
-                  color: kTextDim,
-                ),
+                style: TextStyle(fontSize: MphTextSize.micro, color: kTextDim),
               ),
             ),
             MphNum.text(
@@ -708,20 +763,17 @@ class _MultiBody extends StatelessWidget {
             SizedBox(
               width: 42,
               child: Tooltip(
-                message: hasIp
-                    ? L.f('{0}ms', [
-                        '${m.latencyMs}',
-                      ])
-                    : '',
+                message: hasIp ? L.f('{0}ms', ['${m.latencyMs}']) : '',
                 child: Text(
                   switch (phase) {
                     PortRowPhase.retestBusy => L.s('实测中'),
                     PortRowPhase.stopped => L.s('已停止'),
                     PortRowPhase.hasIp => '${m.latencyMs}ms',
                     PortRowPhase.failed => L.s('不通'),
-                    _ => delay == null
-                        ? L.s('未测')
-                        : (delay <= 0 ? L.s('超时') : '${delay}ms'),
+                    _ =>
+                      delay == null
+                          ? L.s('未测')
+                          : (delay <= 0 ? L.s('超时') : '${delay}ms'),
                   },
                   textAlign: TextAlign.right,
                   maxLines: 1,
@@ -731,9 +783,7 @@ class _MultiBody extends StatelessWidget {
                       PortRowPhase.failed => kRed,
                       PortRowPhase.hasIp => kGreen,
                       PortRowPhase.stopped => kTextFaint,
-                      _ => (delay == null || delay <= 0)
-                          ? kTextFaint
-                          : kGreen,
+                      _ => (delay == null || delay <= 0) ? kTextFaint : kGreen,
                     },
                   ),
                 ),
@@ -833,18 +883,15 @@ class _MultiBody extends StatelessWidget {
                       // 用户 2026-12-28 05:52 第 1 条：可见行数按**整行**取，
                       // 行高均分到刚好填满可见区 —— 底线不会切出半行。
                       final fit = box.maxHeight.isFinite
-                          ? ((box.maxHeight + gap) / (minRowH + gap))
-                                .floor()
+                          ? ((box.maxHeight + gap) / (minRowH + gap)).floor()
                           : cap;
                       final rows = fit < 1 ? 1 : (fit > cap ? cap : fit);
-                      final h =
-                          ((box.maxHeight - gap * (rows - 1)) / rows).clamp(
-                            minRowH,
-                            40.0,
-                          );
+                      final h = ((box.maxHeight - gap * (rows - 1)) / rows)
+                          .clamp(minRowH, 40.0);
                       final viewport = rows * h + gap * (rows - 1);
                       return SizedBox(
-                        height: box.maxHeight.isFinite && viewport > box.maxHeight
+                        height:
+                            box.maxHeight.isFinite && viewport > box.maxHeight
                             ? box.maxHeight
                             : viewport,
                         child: Scrollbar(
@@ -852,9 +899,13 @@ class _MultiBody extends StatelessWidget {
                           radius: const Radius.circular(3),
                           // 滚动条画在滚动区右边缘上，会盖住最后一列（延迟/状态）。
                           // 给滚动内容留出同宽的空槽，滚动条只压空白，不压字。
-                          child: SingleChildScrollView(
+                          child: MphWheelScroll(
+                            // 一格滚轮 = 一行端口
+                            step: h + gap,
                             child: Padding(
-                              padding: const EdgeInsets.only(right: kSpeedGutter),
+                              padding: const EdgeInsets.only(
+                                right: kSpeedGutter,
+                              ),
                               child: body(h),
                             ),
                           ),
@@ -872,7 +923,8 @@ class _MultiBody extends StatelessWidget {
                   child: Scrollbar(
                     thickness: 6,
                     radius: const Radius.circular(3),
-                    child: SingleChildScrollView(
+                    child: MphWheelScroll(
+                      step: rowH + gap,
                       child: Padding(
                         padding: const EdgeInsets.only(right: kSpeedGutter),
                         child: body(rowH),
@@ -885,7 +937,18 @@ class _MultiBody extends StatelessWidget {
         ),
       );
     }
+
     final portsCard = portsCardOf(fill: false);
+
+    // 第一个端口（兼容口 7897）可以收起：名字和出口 IP 并进「本地端口」那一行，
+    // 卡片从档案网格里摘掉，不占位。
+    final firstInst = state.store.orderedInstances.isNotEmpty
+        ? state.store.orderedInstances.first
+        : null;
+    final firstCollapsed = firstInst != null && state.store.firstPortCollapsed;
+    final cards = firstCollapsed
+        ? state.scaleInstances.where((i) => i.id != firstInst.id).toList()
+        : state.scaleInstances;
 
     // 端口档案标题行：宽屏撑满形态与窄屏形态共用这一份。
     // 用户 2026-12-28 实测：1920 宽窗口下「批量重测」不见了 —— 因为那份标题行是
@@ -895,16 +958,14 @@ class _MultiBody extends StatelessWidget {
         Text(L.s('端口档案'), style: Theme.of(ctx).textTheme.titleSmall),
         const SizedBox(width: MphSpace.s6),
         Text(
-          L.f('{0} 个', [state.scaleInstances.length]),
+          // 计数跟「档案里真正有卡」的数量一致：第一个端口收起时它不算在内
+          L.f('{0} 个', [cards.length]),
           style: TextStyle(color: kTextFaint, fontSize: MphTextSize.micro),
         ),
         if (state.portRetestRunning) ...[
           const SizedBox(width: MphSpace.s6),
           Text(
-            L.f('批量重测 {0}/{1}', [
-              state.portRetestDone,
-              state.portRetestTotal,
-            ]),
+            L.f('批量重测 {0}/{1}', [state.portRetestDone, state.portRetestTotal]),
             style: TextStyle(color: kAccent, fontSize: MphTextSize.micro),
           ),
         ],
@@ -927,9 +988,7 @@ class _MultiBody extends StatelessWidget {
         ),
         const SizedBox(width: MphSpace.md),
         Tooltip(
-          message: L.s(
-            '运行端口出口 IP 不重复，撞了自动换节点',
-          ),
+          message: L.s('运行端口出口 IP 不重复，撞了自动换节点'),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -943,9 +1002,7 @@ class _MultiBody extends StatelessWidget {
               const SizedBox(width: MphSpace.s6),
               MphSwitch(
                 value: state.egressMutex,
-                tip: L.s(
-                  '运行端口出口 IP 不重复，撞了自动换节点',
-                ),
+                tip: L.s('运行端口出口 IP 不重复，撞了自动换节点'),
                 onChanged: (on) => onGuard(() => state.setEgressMutex(on)),
               ),
             ],
@@ -956,6 +1013,8 @@ class _MultiBody extends StatelessWidget {
 
     final grid = state.scaleInstances.isEmpty
         ? _EmptyHint(onCreate: () => showInstanceDialog(context, state))
+        : cards.isEmpty
+        ? const SizedBox.shrink()
         : MphGrid(
             // 基准宽改回统一的 340：以前 fill 时压到 290 求「塞两列」，
             // 结果每张实例卡都是窄条（用户原话：只是缩小宽度）。
@@ -964,7 +1023,7 @@ class _MultiBody extends StatelessWidget {
             // 档案卡被拉成两条超宽横条）
             maxColumns: 4,
             children: [
-              for (final inst in state.scaleInstances)
+              for (final inst in cards)
                 _PortDropZone(
                   key: ValueKey('drop:${inst.id}'),
                   state: state,
@@ -978,7 +1037,8 @@ class _MultiBody extends StatelessWidget {
             ],
           );
 
-    // 指标条：够宽就一行等分（不再让 Wrap 按内容宽排、右边缘参差），窄了自动 3/2 列
+    // 收起后的第一个端口不再占「端口档案」的位置：名字和出口 IP 直接并到
+    // 「本地端口」卡的运行中/连接那一行（见 _FirstPortInline）。
     final pills = MphLive(
       state: state,
       builder: (context) {
@@ -1096,7 +1156,10 @@ class _MultiBody extends StatelessWidget {
                     const SizedBox(height: MphSpace.md),
                     // 全局流量：卡片与坡峰图区都定高，停了也不塌下去；
                     // 05:52 第 1/3 条：高度 = 146 + 三卡让出的 1/5，曲线铺满、基线贴底边距
-                    SizedBox(height: trafficH, child: trafficCardOf(grow: true)),
+                    SizedBox(
+                      height: trafficH,
+                      child: trafficCardOf(grow: true),
+                    ),
                     const SizedBox(height: MphSpace.md),
                     archiveHeaderOf(context),
                     const SizedBox(height: MphSpace.s6),
@@ -1105,7 +1168,11 @@ class _MultiBody extends StatelessWidget {
                       child: Scrollbar(
                         thickness: 6,
                         radius: const Radius.circular(3),
-                        child: SingleChildScrollView(child: grid),
+                        child: MphWheelScroll(
+                          // 一格滚轮 = 一行卡片（两张并排算一行）
+                          step: 150,
+                          child: grid,
+                        ),
                       ),
                     ),
                   ],
@@ -1145,8 +1212,9 @@ class _MultiBody extends StatelessWidget {
             final one = avail / 3;
             // 三卡等高、底边齐平：给同一个高度，正文各自卡内滚；
             // 05:52 第 1 条：这档也同样矮 1/5，和宽屏保持一个高度口径
-            final cardH = (MediaQuery.sizeOf(context).height * 0.30)
-                .clamp(300.0, 360.0) * 0.8;
+            final cardH =
+                (MediaQuery.sizeOf(context).height * 0.30).clamp(300.0, 360.0) *
+                0.8;
             return SizedBox(
               height: cardH,
               child: Row(
@@ -1220,11 +1288,7 @@ class _PortDropZoneState extends State<_PortDropZone> {
       if (mounted) toast(context, msg);
     } catch (err) {
       if (mounted) {
-        toast(
-          context,
-          err is StateError ? err.message : '$err',
-          error: true,
-        );
+        toast(context, err is StateError ? err.message : '$err', error: true);
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -1371,7 +1435,10 @@ class _InstanceCard extends StatelessWidget {
     final choice = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text(L.s('这个端口走哪条线路'), style: TextStyle(color: kText, fontSize: 16)),
+        title: Text(
+          L.s('这个端口走哪条线路'),
+          style: TextStyle(color: kText, fontSize: 16),
+        ),
         content: SizedBox(
           width: 420,
           child: Column(
@@ -1422,10 +1489,7 @@ class _InstanceCard extends StatelessWidget {
       return;
     }
     if (choice.startsWith('sub:')) {
-      await _guard(
-        context,
-        () => state.setInstancePick(inst.id, 'sub', ''),
-      );
+      await _guard(context, () => state.setInstancePick(inst.id, 'sub', ''));
       return;
     }
     final node = await _pickPoolNode(
@@ -1472,7 +1536,11 @@ class _InstanceCard extends StatelessWidget {
           Icons.stop_rounded,
           () => _guard(context, () => state.stopInstance(inst.id)),
         ),
-      MphMenuAction(L.s('线路（地区/节点）'), Icons.hub_rounded, () => _pickTarget(context)),
+      MphMenuAction(
+        L.s('线路（地区/节点）'),
+        Icons.hub_rounded,
+        () => _pickTarget(context),
+      ),
       MphMenuAction(
         L.s('切换节点'),
         Icons.list_alt_rounded,
@@ -1502,9 +1570,7 @@ class _InstanceCard extends StatelessWidget {
               : L.f('DNS 解析器 {0}（{1}）{2}', [
                   result.resolverIp,
                   result.resolverGeo,
-                  result.mismatch
-                      ? L.s(' · 出口不一致，可能泄漏')
-                      : L.s(' · 与出口地区一致'),
+                  result.mismatch ? L.s(' · 出口不一致，可能泄漏') : L.s(' · 与出口地区一致'),
                 ]);
           toast(
             context,
@@ -1657,10 +1723,7 @@ class _InstanceCard extends StatelessWidget {
                       const SizedBox(width: 4),
                       if (firstLocked)
                         Tooltip(
-                          message: L.f(
-                            '兼容口 {0} · 已置顶，不可移动也不可删除',
-                            [inst.port],
-                          ),
+                          message: L.f('兼容口 {0} · 已置顶，不可移动也不可删除', [inst.port]),
                           child: Icon(
                             Icons.lock_outline_rounded,
                             size: MphIcon.sm,
@@ -1669,45 +1732,43 @@ class _InstanceCard extends StatelessWidget {
                         )
                       else
                         Draggable<String>(
-                        data: inst.id,
-                        dragAnchorStrategy: pointerDragAnchorStrategy,
-                        feedback: Material(
-                          color: Colors.transparent,
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 6,
-                            ),
-                            decoration: BoxDecoration(
-                              color: kPanel,
-                              borderRadius: BorderRadius.circular(
-                                MphRadius.md,
+                          data: inst.id,
+                          dragAnchorStrategy: pointerDragAnchorStrategy,
+                          feedback: Material(
+                            color: Colors.transparent,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 6,
                               ),
-                              border: Border.all(color: kAccent),
+                              decoration: BoxDecoration(
+                                color: kPanel,
+                                borderRadius: BorderRadius.circular(
+                                  MphRadius.md,
+                                ),
+                                border: Border.all(color: kAccent),
+                              ),
+                              child: Text(
+                                L.f('{0} → 拖到这里换位置', [inst.name]),
+                                style: TextStyle(
+                                  color: kText,
+                                  fontSize: MphTextSize.body,
+                                ),
+                              ),
                             ),
-                            child: Text(
-                              L.f('{0} → 拖到这里换位置', [inst.name]),
-                              style: TextStyle(
-                                color: kText,
-                                fontSize: MphTextSize.body,
+                          ),
+                          child: Tooltip(
+                            message: L.s('拖动换位置并重排端口号（首位固定 7897）'),
+                            child: MouseRegion(
+                              cursor: SystemMouseCursors.grab,
+                              child: Icon(
+                                Icons.drag_indicator_rounded,
+                                size: MphIcon.sm,
+                                color: kTextFaint,
                               ),
                             ),
                           ),
                         ),
-                        child: Tooltip(
-                          message: L.s(
-                            '拖动换位置并重排端口号（首位固定 7897）',
-                          ),
-                          child: MouseRegion(
-                            cursor: SystemMouseCursors.grab,
-                            child: Icon(
-                              Icons.drag_indicator_rounded,
-                              size: MphIcon.sm,
-                              color: kTextFaint,
-                            ),
-                          ),
-                        ),
-                      ),
                     ],
                   ),
                 ),
@@ -1794,7 +1855,10 @@ class _InstanceCard extends StatelessWidget {
                                   ],
                                   if (!metrics.exitChecking &&
                                       metrics.exitIp.isNotEmpty &&
-                                      _exitRegionMismatch(metrics)) ...[
+                                      _exitRegionMismatch(
+                                        metrics,
+                                        originalRules: inst.usesOriginalRules,
+                                      )) ...[
                                     const SizedBox(width: MphSpace.s6),
                                     Tooltip(
                                       message: _exitRegionMismatchWhy(metrics),
@@ -1859,193 +1923,209 @@ class _InstanceCard extends StatelessWidget {
                           ),
                         ),
                         // 当前节点 + 手动/自动（固定 26）
-                        SizedBox(
-                          height: 26,
-                          child: _HoverHit(
-                            onTap: () => showNodesDialog(context, state, inst),
-                            enabled: running,
-                            dim: false,
-                            builder: (context, hovered, pressed) => Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: MphSpace.s6,
-                                vertical: 2,
-                              ),
-                              decoration: BoxDecoration(
-                                color: hovered ? kHover : Colors.transparent,
-                                borderRadius: BorderRadius.circular(
-                                  MphRadius.md,
+                        // 原规则口的出口由订阅规则决定，这行「当前节点/切换」对它没意义，
+                        // 第一张卡上不再画（用户 2026-12-29 23:07）。
+                        if (!inst.usesOriginalRules)
+                          SizedBox(
+                            height: 26,
+                            child: _HoverHit(
+                              onTap: () =>
+                                  showNodesDialog(context, state, inst),
+                              enabled: running,
+                              dim: false,
+                              builder: (context, hovered, pressed) => Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: MphSpace.s6,
+                                  vertical: 2,
                                 ),
-                              ),
-                              child: Row(
-                                children: [
-                                  Icon(
-                                    Icons.route_rounded,
-                                    size: MphIcon.xs,
-                                    color: kTextDim,
+                                decoration: BoxDecoration(
+                                  color: hovered ? kHover : Colors.transparent,
+                                  borderRadius: BorderRadius.circular(
+                                    MphRadius.md,
                                   ),
-                                  const SizedBox(width: MphSpace.s6),
-                                  if (running) ...[
-                                    _Tag(
-                                      text: state.prefsOf(inst.id).isManual
-                                          ? L.s('手动')
-                                          : L.s('自动'),
-                                      color: state.prefsOf(inst.id).isManual
-                                          ? kAccent
-                                          : kGreen,
-                                      icon: state.prefsOf(inst.id).isManual
-                                          ? Icons.push_pin_rounded
-                                          : Icons.auto_awesome_rounded,
+                                ),
+                                child: Row(
+                                  children: [
+                                    Icon(
+                                      Icons.route_rounded,
+                                      size: MphIcon.xs,
+                                      color: kTextDim,
                                     ),
                                     const SizedBox(width: MphSpace.s6),
-                                  ],
-                                  Expanded(
-                                    child: Text(
-                                      metrics.node.isEmpty
-                                          ? L.s('节点：还没起来')
-                                          : metrics.node,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        color: running ? kText : kTextDim,
-                                        fontSize: MphTextSize.body,
+                                    if (running) ...[
+                                      _Tag(
+                                        text: inst.usesOriginalRules
+                                            ? L.s('订阅')
+                                            : state.prefsOf(inst.id).isManual
+                                            ? L.s('手动')
+                                            : L.s('自动'),
+                                        color: inst.usesOriginalRules
+                                            ? kTextDim
+                                            : state.prefsOf(inst.id).isManual
+                                            ? kAccent
+                                            : kGreen,
+                                        icon: inst.usesOriginalRules
+                                            ? Icons.account_tree_rounded
+                                            : state.prefsOf(inst.id).isManual
+                                            ? Icons.push_pin_rounded
+                                            : Icons.auto_awesome_rounded,
                                       ),
-                                    ),
-                                  ),
-                                  if (running &&
-                                      state.prefsOf(inst.id).isManual)
-                                    // 真机 2026-12-27：「恢复自动」点不动 —— 原来只是一个
-                                    // 裹着 2px Padding 的小 InkWell，命中区只有十几个像素，
-                                    // 外面还套着整行的手势。改成带边框的紧凑按钮 + 明确 tooltip，
-                                    // 高度 22，点哪里都算。
-                                    Tooltip(
-                                      message: L.s('取消手动锁定，让内核按延迟自动挑节点'),
-                                      child: InkWell(
-                                        borderRadius: BorderRadius.circular(
-                                          MphRadius.sm,
-                                        ),
-                                        onTap: () async {
-                                          try {
-                                            await state.setAutoMode(inst.id);
-                                            if (context.mounted) {
-                                              toast(
-                                                context,
-                                                L.s('已恢复自动选节点'),
-                                              );
-                                            }
-                                          } catch (err) {
-                                            if (context.mounted) {
-                                              toast(
-                                                context,
-                                                friendlyError(err),
-                                                error: true,
-                                              );
-                                            }
-                                          }
-                                        },
-                                        child: Container(
-                                          height: 22,
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: MphSpace.s6,
-                                          ),
-                                          alignment: Alignment.center,
-                                          decoration: BoxDecoration(
-                                            borderRadius:
-                                                BorderRadius.circular(
-                                                  MphRadius.sm,
-                                                ),
-                                            border: Border.all(
-                                              color: kAccent.withValues(
-                                                alpha: 0.45,
-                                              ),
-                                            ),
-                                          ),
-                                          child: Text(
-                                            L.s('恢复自动'),
-                                            style: TextStyle(
-                                              color: kAccent,
-                                              fontSize: MphTextSize.micro,
-                                              fontWeight: FontWeight.w600,
-                                            ),
-                                          ),
+                                      const SizedBox(width: MphSpace.s6),
+                                    ],
+                                    Expanded(
+                                      child: Text(
+                                        metrics.node.isEmpty
+                                            ? L.s('节点：还没起来')
+                                            : metrics.node,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          color: running ? kText : kTextDim,
+                                          fontSize: MphTextSize.body,
                                         ),
                                       ),
                                     ),
-                                  Text(
-                                    running ? L.s('切换 ›') : '',
-                                    style: TextStyle(
-                                      color: hovered
-                                          ? kAccent
-                                          : kAccent.withValues(alpha: 0.75),
-                                      fontSize: MphTextSize.micro,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                        // 池状态 / 换线路（固定 18）
-                        SizedBox(
-                          height: 18,
-                          child: inst.usesPool
-                              ? _HoverHit(
-                                  onTap: () => _pickTarget(context),
-                                  dim: false,
-                                  builder: (context, hovered, pressed) =>
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: MphSpace.s6,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color: hovered
-                                              ? kHover
-                                              : Colors.transparent,
+                                    if (running &&
+                                        state.prefsOf(inst.id).isManual &&
+                                        !inst.usesOriginalRules)
+                                      // 真机 2026-12-27：「恢复自动」点不动 —— 原来只是一个
+                                      // 裹着 2px Padding 的小 InkWell，命中区只有十几个像素，
+                                      // 外面还套着整行的手势。改成带边框的紧凑按钮 + 明确 tooltip，
+                                      // 高度 22，点哪里都算。
+                                      Tooltip(
+                                        message: L.s('取消手动锁定，让内核按延迟自动挑节点'),
+                                        child: InkWell(
                                           borderRadius: BorderRadius.circular(
-                                            MphRadius.md,
+                                            MphRadius.sm,
                                           ),
-                                        ),
-                                        child: Row(
-                                          children: [
-                                            Icon(
-                                              Icons.hub_rounded,
-                                              size: MphIcon.xs,
-                                              color: kTextDim,
+                                          onTap: () async {
+                                            try {
+                                              await state.setAutoMode(inst.id);
+                                              if (context.mounted) {
+                                                toast(context, L.s('已恢复自动选节点'));
+                                              }
+                                            } catch (err) {
+                                              if (context.mounted) {
+                                                toast(
+                                                  context,
+                                                  friendlyError(err),
+                                                  error: true,
+                                                );
+                                              }
+                                            }
+                                          },
+                                          child: Container(
+                                            height: 22,
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: MphSpace.s6,
                                             ),
-                                            const SizedBox(width: MphSpace.s6),
-                                            Expanded(
-                                              child: Text(
-                                                _poolLineText(inst, rt),
-                                                maxLines: 1,
-                                                overflow: TextOverflow.ellipsis,
-                                                style: TextStyle(
-                                                  color:
-                                                      rt.pool.error.isNotEmpty
-                                                      ? kRed
-                                                      : kTextDim,
-                                                  fontSize: MphTextSize.micro,
+                                            alignment: Alignment.center,
+                                            decoration: BoxDecoration(
+                                              borderRadius:
+                                                  BorderRadius.circular(
+                                                    MphRadius.sm,
+                                                  ),
+                                              border: Border.all(
+                                                color: kAccent.withValues(
+                                                  alpha: 0.45,
                                                 ),
                                               ),
                                             ),
-                                            const SizedBox(width: MphSpace.s6),
-                                            Text(
-                                              L.s('换线路'),
+                                            child: Text(
+                                              L.s('恢复自动'),
                                               style: TextStyle(
-                                                color: hovered
-                                                    ? kAccent
-                                                    : kAccent.withValues(
-                                                        alpha: 0.75,
-                                                      ),
+                                                color: kAccent,
                                                 fontSize: MphTextSize.micro,
                                                 fontWeight: FontWeight.w600,
                                               ),
                                             ),
-                                          ],
+                                          ),
                                         ),
                                       ),
-                                )
-                              : null,
-                        ),
+                                    Text(
+                                      running && !inst.usesOriginalRules
+                                          ? L.s('切换 ›')
+                                          : '',
+                                      style: TextStyle(
+                                        color: hovered
+                                            ? kAccent
+                                            : kAccent.withValues(alpha: 0.75),
+                                        fontSize: MphTextSize.micro,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        // 池状态 / 换线路（固定 18）
+                        if (!inst.usesOriginalRules)
+                          SizedBox(
+                            height: 18,
+                            child: inst.usesPool
+                                ? _HoverHit(
+                                    onTap: () => _pickTarget(context),
+                                    dim: false,
+                                    builder: (context, hovered, pressed) =>
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: MphSpace.s6,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: hovered
+                                                ? kHover
+                                                : Colors.transparent,
+                                            borderRadius: BorderRadius.circular(
+                                              MphRadius.md,
+                                            ),
+                                          ),
+                                          child: Row(
+                                            children: [
+                                              Icon(
+                                                Icons.hub_rounded,
+                                                size: MphIcon.xs,
+                                                color: kTextDim,
+                                              ),
+                                              const SizedBox(
+                                                width: MphSpace.s6,
+                                              ),
+                                              Expanded(
+                                                child: Text(
+                                                  _poolLineText(inst, rt),
+                                                  maxLines: 1,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                  style: TextStyle(
+                                                    color:
+                                                        rt.pool.error.isNotEmpty
+                                                        ? kRed
+                                                        : kTextDim,
+                                                    fontSize: MphTextSize.micro,
+                                                  ),
+                                                ),
+                                              ),
+                                              const SizedBox(
+                                                width: MphSpace.s6,
+                                              ),
+                                              Text(
+                                                L.s('换线路'),
+                                                style: TextStyle(
+                                                  color: hovered
+                                                      ? kAccent
+                                                      : kAccent.withValues(
+                                                          alpha: 0.75,
+                                                        ),
+                                                  fontSize: MphTextSize.micro,
+                                                  fontWeight: FontWeight.w600,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                  )
+                                : null,
+                          ),
                         // 备注：错误 / 为什么是这个节点 / 自动切换 / 局域网（固定 18，全文进气泡）
                         SizedBox(
                           height: 18,
@@ -2150,7 +2230,10 @@ class _InstanceCard extends StatelessWidget {
                           child: Row(
                             children: [
                               MphNum.text(
-                                L.f('累计 ↑ {0}   ↓ {1}', [fmtBytes(metrics.totalUp), fmtBytes(metrics.totalDown)]),
+                                L.f('累计 ↑ {0}   ↓ {1}', [
+                                  fmtBytes(metrics.totalUp),
+                                  fmtBytes(metrics.totalDown),
+                                ]),
                                 size: MphTextSize.micro,
                                 weight: FontWeight.w400,
                                 color: kTextFaint,
@@ -2207,13 +2290,15 @@ class _InstanceCard extends StatelessWidget {
                           ),
                         ),
                       const SizedBox(width: MphSpace.xs),
-                      _GhostButton(
-                        label: L.s('节点'),
-                        icon: Icons.list_alt_rounded,
-                        width: 66,
-                        enabled: running,
-                        onTap: () => showNodesDialog(context, state, inst),
-                      ),
+                      // 原规则口不给「节点」入口：手动切节点改不了它的出口
+                      if (!inst.usesOriginalRules)
+                        _GhostButton(
+                          label: L.s('节点'),
+                          icon: Icons.list_alt_rounded,
+                          width: 66,
+                          enabled: running,
+                          onTap: () => showNodesDialog(context, state, inst),
+                        ),
                       const Spacer(),
                       _MoreMenu(actions: menu),
                     ],
@@ -2237,7 +2322,8 @@ String _poolLineText(Instance inst, InstRuntime rt) {
   // 点「恢复自动」后池子要等下一轮巡检才改写，两行会同时出现「自动 香港HKBN」
   // 和「当前 香港家宽专线」——用户 v0.4.19 实测就是这个滞后。所以这行以内核为准。
   final kernel = rt.metrics.node;
-  final kernelReal = kernel.isNotEmpty &&
+  final kernelReal =
+      kernel.isNotEmpty &&
       kernel != 'AUTO' &&
       kernel != 'PROXY' &&
       kernel != 'DIRECT' &&
@@ -2253,7 +2339,8 @@ String _poolLineText(Instance inst, InstRuntime rt) {
   final delay = rt.pool.delays[node];
   final buffer = StringBuffer(L.f('当前 {0}', [node]));
   if (delay != null && delay > 0) buffer.write(' · ${delay}ms');
-  if (rt.pool.source.isNotEmpty) buffer.write(L.f(' · 来自 {0}', [rt.pool.source]));
+  if (rt.pool.source.isNotEmpty)
+    buffer.write(L.f(' · 来自 {0}', [rt.pool.source]));
   return buffer.toString();
 }
 
@@ -2347,7 +2434,10 @@ class _MoreMenu extends StatelessWidget {
 /// 出口与「当前选中节点」对不上：换过节点还没重测（exitNode 不同），
 /// 或者测出来的国家与节点名里的地区不一致（relay/无地区语义的节点不算）。
 /// 真机证据：吹雪口选中 HK 香港·移联01，卡片出口却是 JP 35.75.* —— 就是这条没判。
-bool _exitRegionMismatch(InstMetrics m) {
+bool _exitRegionMismatch(InstMetrics m, {bool originalRules = false}) {
+  // 原规则口：出口由订阅自己的规则/策略组决定，跟「我们选的节点」天生对不上，
+  // 这里再判「出口和节点不一致」只会一直挂红字「出口待复核」。
+  if (originalRules) return false;
   if (m.exitIp.isEmpty || m.exitChecking) return false;
   if (m.exitNode.isEmpty || m.node.isEmpty) return false;
   if (m.exitNode != m.node) return true;
@@ -2362,8 +2452,112 @@ String _exitRegionMismatchWhy(InstMetrics m) {
   if (m.exitNode != m.node) {
     return L.f('正在按「{1}」重测', [m.exitNode, taiwanSafe(m.node)]);
   }
-  return L.f('选「{0}」却在 {2}，重测或换节点', [taiwanSafe(m.node), regionLabel(regionOf(m.node)), m.exitCountryCode]);
+  return L.f('选「{0}」却在 {2}，重测或换节点', [
+    taiwanSafe(m.node),
+    regionLabel(regionOf(m.node)),
+    m.exitCountryCode,
+  ]);
 }
 
+/// 「本地端口」卡运行中/连接那一行里的小按钮：收起或展开第一个端口卡片。
+/// 框色跟着第一个端口的状态走：在跑 = 绿框，已停止 = 灰框。
+class _FirstPortToggle extends StatelessWidget {
+  const _FirstPortToggle({required this.state});
 
+  final AppState state;
 
+  @override
+  Widget build(BuildContext context) {
+    final ordered = state.store.orderedInstances;
+    if (ordered.isEmpty) return const SizedBox.shrink();
+    final running = state.runtimeOf(ordered.first.id).running;
+    final collapsed = state.store.firstPortCollapsed;
+    final tone = running ? kGreen : kIdle;
+    return _HoverHit(
+      tooltip: collapsed ? L.s('隐藏第一个端口卡片') : L.s('展开第一个端口卡片'),
+      focusRadius: MphRadius.lg,
+      onTap: () => state.toggleFirstPortCollapsed(),
+      builder: (context, hovered, pressed) => AnimatedContainer(
+        duration: MphMotion.press,
+        height: kCellHeight,
+        constraints: const BoxConstraints(minWidth: 76),
+        padding: const EdgeInsets.symmetric(horizontal: MphSpace.md),
+        decoration: BoxDecoration(
+          color: hovered ? kHoverStrong : kPanel,
+          borderRadius: BorderRadius.circular(MphRadius.lg),
+          border: Border.all(
+            color: tone,
+            width: running ? MphStroke.focus : MphStroke.hair,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              // 图标和文字都写「现在的状态」：收起=隐藏态，展开=展开态
+              collapsed
+                  ? Icons.visibility_off_rounded
+                  : Icons.visibility_rounded,
+              size: MphIcon.xs,
+              color: tone,
+            ),
+            const SizedBox(width: 4),
+            Text(
+              collapsed ? L.s('隐藏') : L.s('展开'),
+              style: TextStyle(
+                color: tone,
+                fontSize: MphTextSize.micro,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 第一个端口收进「本地端口」那一行后的摘要：名字 · 地区 · 出口 IP · 类型。
+/// 收起时整张卡从「端口档案」里摘掉，只剩这一行字，不额外占一行卡位。
+class _FirstPortInline extends StatelessWidget {
+  const _FirstPortInline({required this.state, required this.inst});
+
+  final AppState state;
+  final Instance inst;
+
+  @override
+  Widget build(BuildContext context) {
+    return MphLive(
+      state: state,
+      builder: (context) {
+        final m = state.runtimeOf(inst.id).metrics;
+        final ip = m.exitChecking
+            ? L.s('检测中…')
+            : (m.exitIp.isNotEmpty
+                  ? m.exitIp
+                  : (m.exitIpError.isNotEmpty ? L.s('未测出') : L.s('未检测')));
+        final geo = [
+          m.exitCountryCode,
+          m.exitCountry,
+        ].where((e) => e.isNotEmpty).join(' ');
+        final kind = exitKindText(m);
+        final text = [
+          inst.name,
+          if (geo.isNotEmpty) geo,
+          ip,
+          if (kind.isNotEmpty) kind,
+        ].join(' · ');
+        return Text(
+          text,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            color: m.exitIp.isNotEmpty ? kGreen : kTextFaint,
+            fontSize: MphTextSize.micro,
+            fontWeight: m.exitIp.isNotEmpty ? FontWeight.w600 : FontWeight.w400,
+          ),
+        );
+      },
+    );
+  }
+}

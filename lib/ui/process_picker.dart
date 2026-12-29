@@ -99,13 +99,12 @@ class _ProcessPickerDialogState extends State<_ProcessPickerDialog> {
         children: [
           Icon(Icons.apps_rounded, size: 18, color: kAccent),
           const SizedBox(width: MphSpace.sm),
-          Text(
-            L.s('选择进程'),
-            style: TextStyle(color: kText, fontSize: 16.5),
-          ),
+          Text(L.s('选择进程'), style: TextStyle(color: kText, fontSize: 16.5)),
           const SizedBox(width: MphSpace.sm),
           _Tag(
-            text: _picked.isEmpty ? L.s('未选择') : L.f('已选 {0} 个', [_picked.length]),
+            text: _picked.isEmpty
+                ? L.s('未选择')
+                : L.f('已选 {0} 个', [_picked.length]),
             color: _picked.isEmpty ? kIdle : kAccent,
             icon: Icons.check_circle_outline_rounded,
           ),
@@ -208,7 +207,9 @@ class _ProcessPickerDialogState extends State<_ProcessPickerDialog> {
           onTap: () => Navigator.of(context).pop(),
         ),
         _PrimaryButton(
-          label: _picked.isEmpty ? L.s('确定') : L.f('填入 {0} 个', [_picked.length]),
+          label: _picked.isEmpty
+              ? L.s('确定')
+              : L.f('填入 {0} 个', [_picked.length]),
           icon: Icons.check_rounded,
           enabled: _picked.isNotEmpty,
           onTap: () => Navigator.of(context).pop(_picked.toList()),
@@ -271,7 +272,8 @@ class _ProcessPickerDialogState extends State<_ProcessPickerDialog> {
   }
 
   /// 组行：图标 + 应用名 + 进程数 + 路径；点行选中，点箭头展开子进程
-  Widget _groupRow(ProcGroup group, {
+  Widget _groupRow(
+    ProcGroup group, {
     required bool opened,
     required bool checked,
   }) {
@@ -392,8 +394,11 @@ class _ProcessPickerDialogState extends State<_ProcessPickerDialog> {
           padding: const EdgeInsets.symmetric(horizontal: MphSpace.s6),
           child: Row(
             children: [
-              Icon(Icons.subdirectory_arrow_right_rounded,
-                  size: 13, color: kTextFaint),
+              Icon(
+                Icons.subdirectory_arrow_right_rounded,
+                size: 13,
+                color: kTextFaint,
+              ),
               const SizedBox(width: MphSpace.s6),
               Text(
                 'PID ${proc.pid}',

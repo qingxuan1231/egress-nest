@@ -133,7 +133,8 @@ class _SectionState extends State<_Section> {
                                 ? Scrollbar(
                                     thickness: 6,
                                     radius: const Radius.circular(3),
-                                    child: SingleChildScrollView(
+                                    child: MphWheelScroll(
+                                      step: 40,
                                       child: Column(
                                         crossAxisAlignment:
                                             CrossAxisAlignment.start,
@@ -242,7 +243,11 @@ class _StatPill extends StatelessWidget {
       ),
     );
     if (tip != null && tip!.isNotEmpty) {
-      card = Tooltip(message: tip!, waitDuration: const Duration(milliseconds: 350), child: card);
+      card = Tooltip(
+        message: tip!,
+        waitDuration: const Duration(milliseconds: 350),
+        child: card,
+      );
     }
     return card;
   }

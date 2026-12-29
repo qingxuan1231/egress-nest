@@ -12,7 +12,8 @@ const Map<String, String> kL10nEn = {
   "已下载到本地，可以直接安装：": "Downloaded to this PC — install it directly:",
   "支持的系统": "Supported systems",
   "Windows 10 1809 及以上 / Windows 11，仅 x64；不支持 32 位、ARM64、Windows 7 / 8": "Windows 10 1809+ / Windows 11, x64 only; 32-bit, ARM64, Windows 7 / 8 are not supported",
-  "还没有可用的本地副本，先在订阅页点一次「更新」": "No local copy yet — click Update on the Subscriptions page",
+  "还没有可用的本地副本，先在订阅页点一次「更新」":
+      "No local copy yet — click Update on the Subscriptions page",
   "出口 IP 互斥": "Exit-IP mutex",
   "打开后每个运行端口的真实出口 IP 不许重复：撞了就让没手动锁定的那口换同地区下一个节点": "Each running port must use a distinct real exit IP; on a clash the port without a manual lock moves to the next node in the same region",
   "打开后每个运行端口的真实出口 IP 不许重复：撞了就自动换同地区下一个节点": "Each running port must use a distinct real exit IP; on a clash the unlocked port auto-switches to the next node in the same region",
@@ -27,10 +28,13 @@ const Map<String, String> kL10nEn = {
   "没读到系统强调色，先用品牌蓝": "No system accent color read, using brand blue",
   "规则来源：订阅里没有规则，已回退本应用全局规则": "Rule source: the subscription has no rules, fell back to this app's global rules",
   "单端口：按订阅整包策略走，出口由订阅规则决定": "Single port: follows the subscription package; the exit is decided by its rules",
-  "原规则口 · 出口不固定": "Original-rules port: exit not fixed",  "启动端口后再测这个端口的节点延迟": "Start a port first, then test that port's node latency",
+  "原规则口 · 出口不固定": "Original-rules port: exit not fixed",
+  "启动端口后再测这个端口的节点延迟": "Start a port first, then test that port's node latency",
   "切换后全界面立即生效（导航、页内说明、提示与对话框）": "Applied everywhere immediately — navigation, page copy, tooltips and dialogs",
-  "自动定位（同目录 bin\\mihomo.exe）": "Auto-detected (bin\\mihomo.exe next to the app)",
-  "GPL-3.0（随包分发 bin\\mihomo.exe，许可见 NOTICE.md）": "GPL-3.0 (bin\\mihomo.exe is bundled; see NOTICE.md for the license)",
+  "自动定位（同目录 bin\\mihomo.exe）":
+      "Auto-detected (bin\\mihomo.exe next to the app)",
+  "GPL-3.0（随包分发 bin\\mihomo.exe，许可见 NOTICE.md）":
+      "GPL-3.0 (bin\\mihomo.exe is bundled; see NOTICE.md for the license)",
   "BSD-3-Clause（Flutter 官方许可）": "BSD-3-Clause (Flutter's license)",
   "中转入口：能出网，但落地地区由对端决定，出口地区不会跟名字一致": "Relay entry: it reaches the internet, but the landing region is decided by the peer, so the exit region will not match the name",
   "Copyright (C) 2026 EgressNest contributors\n本程序以 GNU General Public License v3.0 发布，不提供任何担保（GPL-3.0 第 15、16 条）。\n可自由使用、修改、再分发；再分发时须同样以 GPL-3.0 提供源码，并保留 LICENSE 与 NOTICE.md。": "Copyright (C) 2026 EgressNest contributors\nThis program is released under the GNU General Public License v3.0 with no warranty of any kind (GPL-3.0 sections 15 and 16).\nYou may use, modify and redistribute it freely; redistributions must also ship the source under GPL-3.0 and keep LICENSE and NOTICE.md.",
@@ -46,7 +50,8 @@ const Map<String, String> kL10nEn = {
   "服务模式：内核用管理员权限运行，TUN 与系统代理不再受普通权限限制。本工具不安装常驻 Windows 服务（Clash Verge 装的是 clash-verge-service），等价做法是让整个应用提权——点「以管理员身份重启」，UAC 确认一次即可。": "Service mode: the core runs elevated, so TUN and the system proxy are no longer blocked by normal-user permissions. This tool installs no resident Windows service (Clash Verge installs clash-verge-service); the equivalent is elevating the whole app — click \"Restart as administrator\" and confirm UAC once.",
   "默认关。开启后本机全部流量进内核，但会和 Clash Verge / FlClash 抢 TUN 网卡，同一时刻只能有一个生效。用户模式下建 TUN 需要管理员权限，起不来会在实例卡片上写明原因；服务模式（提权）不受这条限制。": "Off by default. When on, all local traffic enters the core, but it competes with Clash Verge / FlClash for the TUN adapter — only one can win at a time. In user mode TUN needs administrator rights; if it fails to start the instance card says why. Service mode (elevated) is not limited by this.",
   "导出落在数据目录的 export\\ 下；导入前会自动把当前 app.json 备份成 app.backup.json，所以随时能回滚。脱敏版把订阅链接、实例密钥、局域网密码替换成「（已脱敏）」。": "Exports land in export\\ under the data directory. Before importing, the current app.json is backed up as app.backup.json, so you can always roll back. The redacted copy replaces subscription links, instance secrets and LAN passwords with \"(redacted)\".",
-  "单端口只跑一个进程一个端口，日常上网就用它；多实例每个端口一个进程，用来分工。两者互斥：切到单端口会把多实例全停掉，切回来需要重新启动。": "Single-port runs one process on one port and is what you use day to day; multi-instance runs one process per port to split the work. They are mutually exclusive: switching to single-port stops every instance, and switching back means starting them again.",  " · 与出口地区不一致，有泄漏风险": " · differs from exit region — DNS leak risk",
+  "单端口只跑一个进程一个端口，日常上网就用它；多实例每个端口一个进程，用来分工。两者互斥：切到单端口会把多实例全停掉，切回来需要重新启动。": "Single-port runs one process on one port and is what you use day to day; multi-instance runs one process per port to split the work. They are mutually exclusive: switching to single-port stops every instance, and switching back means starting them again.",
+  " · 与出口地区不一致，有泄漏风险": " · differs from exit region — DNS leak risk",
   " · 与出口地区一致": " · matches exit region",
   "（无窗口）": "(no window)",
   "（暂无日志，启动实例后会写在这里）": "(no log yet — start a profile and it appears here)",
@@ -71,7 +76,8 @@ const Map<String, String> kL10nEn = {
   "本地文件": "Local file",
   "本工具不安装常驻 Windows 服务（Clash Verge 装的是 clash-verge-service），": "This app installs no Windows service (Clash Verge installs clash-verge-service),",
   "本应用": "This app",
-  "闭源使用；不放订阅链接、不上传配置": "closed-source use; no subscription links stored, no config uploaded",
+  "闭源使用；不放订阅链接、不上传配置":
+      "closed-source use; no subscription links stored, no config uploaded",
   "编辑": "Edit",
   "编辑端口档案": "Edit port profile",
   "不开 TUN 时，唯一办法是在这个软件自己的代理设置里填它的目标端口。": "Without TUN the only way is to enter the target port in that app's own proxy settings.",
@@ -114,7 +120,8 @@ const Map<String, String> kL10nEn = {
   "单口使用中": "Single port in use",
   "单口已用": "Used by single port",
   "当前节点": "Current node",
-  "当前没有可用内核路径，先用安装包恢复内置内核": "No usable kernel path — restore the bundled kernel with the installer",
+  "当前没有可用内核路径，先用安装包恢复内置内核":
+      "No usable kernel path — restore the bundled kernel with the installer",
   "当前模式 启动 / 停止": "Current mode · Start / Stop",
   "当前平台读不到系统强调色": "This platform does not expose a system accent color",
   "当前上行": "Current upload",
@@ -129,27 +136,34 @@ const Map<String, String> kL10nEn = {
   "导入会先把当前配置备份成 app.backup.json，随时可回滚": "Import backs up the current config to app.backup.json so you can roll back",
   "导入配置": "Import config",
   "导入中…": "Importing…",
-  "地区（自动在同地区内选延迟最低的）": "Region (lowest latency inside the region is auto-picked)",
+  "地区（自动在同地区内选延迟最低的）":
+      "Region (lowest latency inside the region is auto-picked)",
   "地区池": "Region pool",
   "地区池设置已保存": "Region pool settings saved",
   "等待采样…": "Waiting for samples…",
   "等价做法是让整个应用提权——点「以管理员身份重启」，UAC 确认一次即可。": "Equivalent: run the whole app elevated — \"Restart as administrator\", confirm UAC once.",
   "第三方声明": "Third-party notices",
-  "第一次会顺带抽取应用图标，可能要一两秒": "The first run also extracts app icons and may take a second or two",
+  "第一次会顺带抽取应用图标，可能要一两秒":
+      "The first run also extracts app icons and may take a second or two",
   "点「选择进程」从正在运行的应用里挑（Chrome、Muse、Steam…），": "Click \"Pick process\" to choose from running apps (Chrome, Muse, Steam…),",
   "点击「下载测速」，流量会经过该实例的端口与当前节点": "Click \"Start test\"; traffic goes through this profile's port and current node",
   "点上面的「节点延迟测试」": "Click \"Test latency\" above",
-  "点右上「测延迟」后，这里按行列出每个节点的毫秒数": "After \"Test latency\", each node's latency is listed here",
+  "点右上「测延迟」后，这里按行列出每个节点的毫秒数":
+      "After \"Test latency\", each node's latency is listed here",
   "点右上「添加订阅」，粘贴订阅链接或填本地 YAML 路径；之后再从列表里挑给哪个端口用。": "Click \"Add subscription\", paste a link or a local YAML path; then assign it to profiles.",
-  "点右上角「启动」，起来后这里会列出全部节点": "Click \"Start\" at the top right; nodes are listed once it is up",
+  "点右上角「启动」，起来后这里会列出全部节点":
+      "Click \"Start\" at the top right; nodes are listed once it is up",
   "钉住当前节点": "Pin current node",
   "钉住这个节点（自动切换不动它）": "Pin this node (auto-switch leaves it alone)",
   "订阅": "Subscriptions",
-  "订阅解析完会自动出现，稍等两三秒": "Appears automatically after parsing — give it a few seconds",
+  "订阅解析完会自动出现，稍等两三秒":
+      "Appears automatically after parsing — give it a few seconds",
   "订阅链接或本机 YAML 路径": "Subscription URL or local YAML path",
-  "订阅链接或本机 yml（节点池为空时才用它）": "Subscription URL or local yml (used only when the pool is empty)",
+  "订阅链接或本机 yml（节点池为空时才用它）":
+      "Subscription URL or local yml (used only when the pool is empty)",
   "订阅已切换": "Subscription switched",
-  "订阅优先级（重复节点保留靠前的订阅）": "Subscription priority (earlier ones win on duplicates)",
+  "订阅优先级（重复节点保留靠前的订阅）":
+      "Subscription priority (earlier ones win on duplicates)",
   "动态取色": "Dynamic color",
   "读取节点失败": "Failed to read nodes",
   "读取系统强调色": "Read system accent color",
@@ -159,7 +173,8 @@ const Map<String, String> kL10nEn = {
   "端口都没在跑，没有流量": "No ports running, no traffic",
   "端口都没在跑，暂时没有流量": "No ports running, no samples yet",
   "端口速览": "Port overview",
-  "端口只监听 127.0.0.1，不对外网开放。": "Ports listen on 127.0.0.1 only, not exposed to the LAN.",
+  "端口只监听 127.0.0.1，不对外网开放。":
+      "Ports listen on 127.0.0.1 only, not exposed to the LAN.",
   "断开全部": "Disconnect all",
   "断线自动切换": "Auto-switch on failure",
   "多端口": "Multi-port",
@@ -176,13 +191,16 @@ const Map<String, String> kL10nEn = {
   "复制分流 PAC": "Copy routing PAC",
   "复制节点名": "Copy node name",
   "该实例可能是直连模式": "This profile may be in direct mode",
-  "高级（UDP / 自启 / 自动切换 / 测速）": "Advanced (UDP / autostart / failover / speed test)",
-  "高优先节点恢复后自动切回去（带冷却，避免来回抖）": "Switch back to the preferred node after it recovers (with cooldown)",
+  "高级（UDP / 自启 / 自动切换 / 测速）":
+      "Advanced (UDP / autostart / failover / speed test)",
+  "高优先节点恢复后自动切回去（带冷却，避免来回抖）":
+      "Switch back to the preferred node after it recovers (with cooldown)",
   "给每个节点发一次请求，标出多少毫秒": "Send one request per node and report milliseconds",
   "跟随系统": "Follow system",
   "更换内核…": "Change kernel…",
   "更新": "Update",
-  "更新内核前校验什么 / 兼容策略": "What is validated before a kernel update / compatibility policy",
+  "更新内核前校验什么 / 兼容策略":
+      "What is validated before a kernel update / compatibility policy",
   "勾上后默认端口挂了直接失败，不悄悄退回直连。": "When checked, a dead default port fails outright instead of silently going direct.",
   "关闭": "Close",
   "关窗口时最小化到托盘": "Minimize to tray on close",
@@ -216,20 +234,24 @@ const Map<String, String> kL10nEn = {
   "还没有软件规则": "No app rules yet",
   "还没有实例": "No profiles yet",
   "还原并关闭接管": "Restore and turn takeover off",
-  "后续单独接入，不迁移整套 fluent_ui。": "Adopted separately later; the whole fluent_ui set is not migrated.",
+  "后续单独接入，不迁移整套 fluent_ui。":
+      "Adopted separately later; the whole fluent_ui set is not migrated.",
   "后缀": "Suffix",
   "后缀：youtube.com 同时命中 www.youtube.com 等子域；精确：只命中完全相同的域名；": "Suffix: youtube.com also matches www.youtube.com and subdomains. Exact: only the identical domain.",
-  "花 8 秒从这里下一个大文件，算出真实速度": "Download a large file for 8 seconds to measure real throughput",
+  "花 8 秒从这里下一个大文件，算出真实速度":
+      "Download a large file for 8 seconds to measure real throughput",
   "换个关键词，或按 Esc 关掉": "Try another keyword, or press Esc to close",
   "换个关键词，或清空搜索框": "Try another keyword, or clear the search box",
   "换个关键词，或清空搜索框看全部": "Try another keyword, or clear the box to see everything",
-  "换个关键字：进程名、窗口标题、路径或 PID 都能搜": "Try another keyword: process name, window title, path or PID",
+  "换个关键字：进程名、窗口标题、路径或 PID 都能搜":
+      "Try another keyword: process name, window title, path or PID",
   "换线路": "Change route",
   "恢复切回": "Restore switch-back",
   "恢复自动": "Back to auto",
   "回滚内核": "Roll back kernel",
   "回滚上一版": "Roll back one version",
-  "会同时停止进程并删掉该实例的配置目录。": "Also stops the process and deletes that profile's config folder.",
+  "会同时停止进程并删掉该实例的配置目录。":
+      "Also stops the process and deletes that profile's config folder.",
   "活动连接": "Active connections",
   "活跃连接": "Live connections",
   "加一条「youtube.com → 某个端口档案」，走这个 PAC 的浏览器就只把该站交给那个端口": "Add \"youtube.com → a port profile\" and browsers using this PAC send that site to that port",
@@ -248,11 +270,13 @@ const Map<String, String> kL10nEn = {
   "接管系统网络代理": "Take over system proxy",
   "节点": "Nodes",
   "节点：还没起来": "Nodes: not running yet",
-  "节点池（多条订阅只解析一次，各端口共用）": "Node pool (subscriptions parsed once, shared by all ports)",
+  "节点池（多条订阅只解析一次，各端口共用）":
+      "Node pool (subscriptions parsed once, shared by all ports)",
   "节点延迟": "Node latency",
   "节点延迟（当前代理组 PROXY，单位 ms）": "Node latency (PROXY group, ms)",
   "节点延迟测试": "Node latency test",
-  "节点自动刷新（分钟，0=关；刷新不会改手动选的节点）": "Auto-refresh nodes (min, 0 = off; never overrides a manual pick)",
+  "节点自动刷新（分钟，0=关；刷新不会改手动选的节点）":
+      "Auto-refresh nodes (min, 0 = off; never overrides a manual pick)",
   "仅 DNS": "DNS only",
   "近 90 秒": "Last 90 s",
   "近 90s": "Last 90 s",
@@ -260,10 +284,12 @@ const Map<String, String> kL10nEn = {
   "静默启动": "Silent start",
   "旧模式：整条订阅直连 provider": "Legacy: whole subscription as a provider",
   "局域网共享": "LAN sharing",
-  "局域网共享已开但没有认证账号：同网段谁都能用": "LAN sharing is on without credentials: anyone on the subnet can use it",
+  "局域网共享已开但没有认证账号：同网段谁都能用":
+      "LAN sharing is on without credentials: anyone on the subnet can use it",
   "距离下次重置": "Next reset in",
   "开机自启": "Start with Windows",
-  "开机自启（用户级 Run 键，不写系统级）": "Start with Windows (user-level Run key, not machine-wide)",
+  "开机自启（用户级 Run 键，不写系统级）":
+      "Start with Windows (user-level Run key, not machine-wide)",
   "开机自启时不弹主窗口，直接住在托盘里（托盘图标双击可打开）。": "At startup stay in the tray without showing the window (double-click the tray icon to open).",
   "开启": "On",
   "开启自动选优": "Turn on auto pick",
@@ -273,8 +299,10 @@ const Map<String, String> kL10nEn = {
   "重测中…": "Retesting…",
   "实测中": "Testing",
   "正在经本端口实测出口 IP": "Measuring the exit IP through this port",
-  "手动选择，AUTO 已退出（点 AUTO 恢复自动选优）": "Manual pick — AUTO turned off (click AUTO to resume)",
-  "已预选，启动后直接用这个节点（手动选择，AUTO 已退出）": "Pre-selected for next start (manual pick — AUTO turned off)",
+  "手动选择，AUTO 已退出（点 AUTO 恢复自动选优）":
+      "Manual pick — AUTO turned off (click AUTO to resume)",
+  "已预选，启动后直接用这个节点（手动选择，AUTO 已退出）":
+      "Pre-selected for next start (manual pick — AUTO turned off)",
   "开始测速": "Start test",
   "看连接": "View connections",
   "可选": "Optional",
@@ -291,7 +319,8 @@ const Map<String, String> kL10nEn = {
   "例如 mph": "e.g. mph",
   "例如：云家宽-1": "e.g. Home-broadband-1",
   "连接": "Connections",
-  "连接超时：订阅地址或节点网络不通，稍后重试": "Connect timeout: subscription host or node unreachable — retry later",
+  "连接超时：订阅地址或节点网络不通，稍后重试":
+      "Connect timeout: subscription host or node unreachable — retry later",
   "连接设置": "Connection settings",
   "连接数": "Connections",
   "链路（端口 → 节点）": "Path (port → node)",
@@ -311,7 +340,8 @@ const Map<String, String> kL10nEn = {
   "没有匹配的命令": "No matching command",
   "没有运行中的端口，先启动一个实例再检测": "No running port — start a profile first",
   "没有正在运行的端口": "No running port",
-  "没找到内核：去设置里指定 mihomo.exe 路径": "Kernel not found: set the mihomo.exe path in Settings",
+  "没找到内核：去设置里指定 mihomo.exe 路径":
+      "Kernel not found: set the mihomo.exe path in Settings",
   "枚举进程失败": "Failed to enumerate processes",
   "每 1 小时": "Every 1 hour",
   "每 24 小时": "Every 24 hours",
@@ -322,7 +352,8 @@ const Map<String, String> kL10nEn = {
   "模拟": "Simulate",
   "默认不接管：系统代理保持原样，PAC 只提供地址给浏览器插件": "Takeover off by default: system proxy untouched, PAC only hands a URL to browser extensions",
   "默认关。开启后本机全部流量进内核，但会和 Clash Verge / FlClash 抢 TUN 网卡，": "Off by default. On: all local traffic enters the kernel, but it fights Clash Verge / FlClash for the TUN adapter,",
-  "默认关闭：只绑 127.0.0.1，别的机器连不上": "Off by default: loopback only, other machines cannot connect",
+  "默认关闭：只绑 127.0.0.1，别的机器连不上":
+      "Off by default: loopback only, other machines cannot connect",
   "默认走向": "Default route",
   "默认走向的端口现在没在运行：没命中规则的域名会连不上。": "The default-route port is not running: unmatched domains cannot connect.",
   "目标 / 进程": "Target / process",
@@ -342,9 +373,11 @@ const Map<String, String> kL10nEn = {
   "其他": "Other",
   "启动": "Start",
   "启动单端口": "Start single port",
-  "启动端口后，这里会列出每条连接命中的规则与走的节点": "Once a port runs, each connection shows its matched rule and node here",
+  "启动端口后，这里会列出每条连接命中的规则与走的节点":
+      "Once a port runs, each connection shows its matched rule and node here",
   "启动端口后这里开始采样": "Samples start once a port is running",
-  "启动对应端口后自动恢复，不用改规则。": "Recovers automatically once that port runs — no rule changes needed.",
+  "启动对应端口后自动恢复，不用改规则。":
+      "Recovers automatically once that port runs — no rule changes needed.",
   "启动后显示实时曲线": "Live chart appears after start",
   "启动中…": "Starting…",
   "启用这条规则": "Enable this rule",
@@ -367,7 +400,8 @@ const Map<String, String> kL10nEn = {
   "全局流量": "Global traffic",
   "缺内核": "Kernel missing",
   "确定": "OK",
-  "让程序走这个端口后，请求会实时出现在这里": "Point an app at this port and its requests show up here live",
+  "让程序走这个端口后，请求会实时出现在这里":
+      "Point an app at this port and its requests show up here live",
   "认证密码": "Password",
   "认证用户名": "Username",
   "日志": "Log",
@@ -473,7 +507,8 @@ const Map<String, String> kL10nEn = {
   "选择新的 mihomo 内核": "Choose a new mihomo kernel",
   "选择一个备份文件": "Choose a backup file",
   "选择一个地区池": "Choose a region pool",
-  "选中后按进程名（PROCESS-NAME）生成规则；PAC 看不到进程，": "Selected processes become PROCESS-NAME rules; PAC cannot see processes,",
+  "选中后按进程名（PROCESS-NAME）生成规则；PAC 看不到进程，":
+      "Selected processes become PROCESS-NAME rules; PAC cannot see processes,",
   "延迟": "Latency",
   "延迟阈值（毫秒）": "Latency threshold (ms)",
   "要按进程分流只有两条路：① 每个软件自己填端口（本页给的就是这个指引）；": "Per-process routing has two paths: ① set the port in each app (what this page guides you through);",
@@ -499,15 +534,18 @@ const Map<String, String> kL10nEn = {
   "已关闭静默启动": "Silent start off",
   "已关闭开机自启": "Start with Windows off",
   "已换订阅并重启内核": "Subscription switched and kernel restarted",
-  "已接管：系统流量按本应用的 PAC / 端口走": "Taken over: system traffic follows this app's PAC / port",
+  "已接管：系统流量按本应用的 PAC / 端口走":
+      "Taken over: system traffic follows this app's PAC / port",
   "已就绪": "Ready",
   "已开启静默启动": "Silent start on",
   "已开启开机自启": "Start with Windows on",
   "已连上，还没有流量经过端口": "Connected, no traffic through the port yet",
   "已落盘": "Saved to disk",
   "已切到单端口模式，只留一个端口在跑": "Switched to single-port mode",
-  "已切换到服务模式：需要管理员权限才能建 TUN": "Switched to service mode: admin rights are needed to create TUN",
-  "已切换到用户模式：内核以当前用户权限运行": "Switched to user mode: the kernel runs with your rights",
+  "已切换到服务模式：需要管理员权限才能建 TUN":
+      "Switched to service mode: admin rights are needed to create TUN",
+  "已切换到用户模式：内核以当前用户权限运行":
+      "Switched to user mode: the kernel runs with your rights",
   "已切回多实例模式，单端口已停止": "Back to multi-instance mode; single port stopped",
   "已生效": "In effect",
   "已提权": "Elevated",
@@ -516,7 +554,8 @@ const Map<String, String> kL10nEn = {
   "以管理员身份重启": "Restart as administrator",
   "异常": "Error",
   "应用进程": "App process",
-  "影响面：内核大版本变更常见坑是 mixed-port/listeners 字段改名、": "Impact: kernel major versions often rename mixed-port/listeners fields,",
+  "影响面：内核大版本变更常见坑是 mixed-port/listeners 字段改名、":
+      "Impact: kernel major versions often rename mixed-port/listeners fields,",
   "用户": "User",
   "用户模式": "User mode",
   "用户模式：内核以当前用户权限运行，不弹 UAC；开 TUN 需要管理员，起不来时会如实报错。": "User mode: kernel runs with your rights, no UAC. TUN needs admin and reports honestly if it fails.",
@@ -524,24 +563,29 @@ const Map<String, String> kL10nEn = {
   "有未保存的改动": "Unsaved changes",
   "语言": "Language",
   "域名，如 youtube.com": "Domain, e.g. youtube.com",
-  "源码：https://github.com/MetaCubeX/mihomo（v1.19.36）": "Source: https://github.com/MetaCubeX/mihomo (v1.19.36)",
+  "源码：https://github.com/MetaCubeX/mihomo（v1.19.36）":
+      "Source: https://github.com/MetaCubeX/mihomo (v1.19.36)",
   "远程订阅": "Remote subscription",
   "运行环境": "Runtime",
   "运行模式": "Run mode",
   "运行中": "Running",
   "运行中锁定": "Locked while running",
-  "在总览新建一个端口档案，启动后这里逐行显示": "Create a port profile on Overview; rows appear here once it starts",
-  "粘贴订阅链接，或填本机 YAML 的完整路径": "Paste a subscription URL or the full path to a local YAML",
+  "在总览新建一个端口档案，启动后这里逐行显示":
+      "Create a port profile on Overview; rows appear here once it starts",
+  "粘贴订阅链接，或填本机 YAML 的完整路径":
+      "Paste a subscription URL or the full path to a local YAML",
   "展开看具体进程（PID/窗口标题）": "Expand for individual processes (PID / window title)",
   "站点连通性": "Site reachability",
   "找不到文件，检查路径是否还存在": "File not found — check the path",
-  "这个池子里没有节点可选，先去订阅页更新订阅": "No nodes in this pool — update the subscription first",
+  "这个池子里没有节点可选，先去订阅页更新订阅":
+      "No nodes in this pool — update the subscription first",
   "这个地区池现在没有节点：设置照常保存，等订阅更新后再启动这个口": "No nodes in this region pool right now — your settings are still saved; start this port after updating the subscription",
   "还没选节点：设置照常保存，选好节点再启动这个口": "No node picked yet — your settings are still saved; start this port after picking one",
   "这个地址已经在预设里了": "That URL is already a preset",
   "这个端口还没启动": "This port is not started",
   "这个端口走哪条线路": "Which route this port takes",
-  "这条规则指向的端口没在运行，命中后会连不上。": "The port this rule points to is not running; matches will fail.",
+  "这条规则指向的端口没在运行，命中后会连不上。":
+      "The port this rule points to is not running; matches will fail.",
   "整条订阅": "Whole subscription",
   "所选订阅的全部节点都进 PROXY，内核自动挑": "Every node of the selected subscriptions joins PROXY; the core picks one",
   "整条订阅的全部节点都会进 PROXY 组，默认用第一个，可在总览卡片里换。": "Every node of the subscription joins PROXY; the first is default and can be changed on the overview card.",
@@ -578,7 +622,8 @@ const Map<String, String> kL10nEn = {
   "DNS 覆写": "DNS override",
   "DNS 泄漏自检": "DNS leak self-check",
   "Mica / Acrylic 材质：需要 Win11 DWM 接口，本轮先保留现成自绘标题栏，": "Mica / Acrylic needs the Win11 DWM API; this round keeps the existing custom title bar,",
-  "mihomo 内核 (*.exe)|*.exe|所有文件 (*.*)|*.*": "mihomo kernel (*.exe)|*.exe|All files (*.*)|*.*",
+  "mihomo 内核 (*.exe)|*.exe|所有文件 (*.*)|*.*":
+      "mihomo kernel (*.exe)|*.exe|All files (*.*)|*.*",
   "PAC 地址规则": "PAC URL rules",
   "PAC 端口": "PAC port",
   "PAC 服务": "PAC service",
@@ -597,7 +642,8 @@ const Map<String, String> kL10nEn = {
   "兜底": "Fallback",
   "还没有生效的域名规则": "No domain rule is active yet",
   "没有命中的域名按下面「兜底」走；端口全停时一律拒绝，不会直连": "Domains that hit no rule follow the fallback below; when every port is stopped all traffic is refused, never sent direct.",
-  "拒绝连接（没有在跑的端口，绝不直连）": "Refuse connections (no port is running — never fall back to direct)",
+  "拒绝连接（没有在跑的端口，绝不直连）":
+      "Refuse connections (no port is running — never fall back to direct)",
 
   "类型": "Type",
   "机房": "Datacenter",
@@ -606,7 +652,8 @@ const Map<String, String> kL10nEn = {
   "类型未知": "Unknown type",
   "类型查询中": "Checking type",
   "IP 库标记为代理（proxy）": "The IP database flags it as a proxy",
-  "出口类型为 IP 数据库标注，仅供参考，可能误判": "Exit type comes from an IP database — reference only, it can be wrong",
+  "出口类型为 IP 数据库标注，仅供参考，可能误判":
+      "Exit type comes from an IP database — reference only, it can be wrong",
   "出口类型（机房 / 住宅 / 移动网络）来自 IP 数据库标注（ip-api），仅供参考，可能误判：广播 IP、住宅转售、数据库滞后。": "Exit type (datacenter / residential / mobile) comes from the ip-api IP database. Reference only — it can be wrong: broadcast/anycast IPs, residential resale, stale data.",
   "已经是最新版本。": "You are on the latest version.",
   "版本来自本仓库的 GitHub Releases，只作提示。": "Versions come from this repository's GitHub Releases; for reference only.",
@@ -620,7 +667,8 @@ const Map<String, String> kL10nEn = {
   "出口 IP · 地区 · 类型 · 延迟": "Exit IP · region · type · latency",
   "删除（第一个端口不可删除）": "Delete (the first port cannot be deleted)",
   "按住拖动：换位置，并按新顺序重排端口号（第一位固定兼容口 7897）": "Drag to reorder; port numbers are renumbered in the new order (the first slot stays the compat port 7897)",
-  "取消手动锁定，让内核按延迟自动挑节点": "Release the manual lock so the core picks the node by latency again",
+  "取消手动锁定，让内核按延迟自动挑节点":
+      "Release the manual lock so the core picks the node by latency again",
   "已恢复自动选节点": "Back to automatic node selection",
   "已执行修复": "Repair applied",
   "检查结果（还没改任何东西）": "Check results (nothing changed yet)",
@@ -634,9 +682,11 @@ const Map<String, String> kL10nEn = {
   "已预选，启动后直接用这个节点": "Pre-selected; this node is used right after start",
   "在「订阅」页添加": "Add one on the Subscriptions page",
   "已删除，重启后不会再出现": "Deleted; it will not come back after restart",
-  "AUTO 自动选优（混合探针选快慢 + 204 确认）": "AUTO — picks the fastest (mixed probes + 204 confirm)",
+  "AUTO 自动选优（混合探针选快慢 + 204 确认）":
+      "AUTO — picks the fastest (mixed probes + 204 confirm)",
   "自动中": "Auto",
-  "点右上「启动」，起来后这里会列出全部节点": "Click Start at the top right; all nodes are listed here once it runs",
+  "点右上「启动」，起来后这里会列出全部节点":
+      "Click Start at the top right; all nodes are listed here once it runs",
   "展开全部": "Expand all",
   "收起全部": "Collapse all",
   "已选择": "Selected",
@@ -645,7 +695,8 @@ const Map<String, String> kL10nEn = {
   "起来后这里列出全部节点，点一行即切过去；「节点延迟」是到节点服务器的 TCP 敲门，和路由器后台量级可比。": "Once running, all nodes are listed here — click a row to switch; node latency is a TCP handshake to the node server, comparable to what your router UI shows.",
   "站点耗时在「站点连通性」里，每站热连接两枪取中位数；出口 IP 启动后自动显示，切节点会跟着刷新。": "Site timings live under Site reachability, each site measured twice on a warm connection (median); the exit IP appears after start and refreshes when you switch nodes.",
   "站点耗时＝经本端口 DNS+TLS+首字节全程（热连接两枪取中位数）；「节点延迟」＝到节点服务器 TCP 敲门": "Site timing = the full DNS+TLS+first-byte path through this port (two warm shots, median); node latency = a TCP handshake to the node server",
-  "自定义站点（增删改 / 恢复默认九站）": "Custom sites (add / edit / delete, restore the default nine)",
+  "自定义站点（增删改 / 恢复默认九站）":
+      "Custom sites (add / edit / delete, restore the default nine)",
   "旧结果": "Stale result",
   "端口已停止 · 不算站点不通": "Port stopped · not counted as unreachable",
   "站点名和地址都要填": "Both site name and URL are required",
@@ -675,29 +726,37 @@ const Map<String, String> kL10nEn = {
   "正在保存并重新下载…": "Saving and re-downloading…",
   "跑订阅原规则，出口不固定": "Runs the subscription's own rules; exit not fixed",
   "只走本口地区节点，出口固定可预测": "Only this port's region nodes; exit stays predictable",
-  "这条订阅没有 rules，原规则模式起不来": "This subscription has no rules; original-rules mode cannot start",
-  "只管出口网卡；网卡不在线会回落成自动": "Only picks the egress adapter; falls back to auto when offline",
+  "这条订阅没有 rules，原规则模式起不来":
+      "This subscription has no rules; original-rules mode cannot start",
+  "只管出口网卡；网卡不在线会回落成自动":
+      "Only picks the egress adapter; falls back to auto when offline",
   "没有可测的节点": "No nodes to test",
   "重测全部": "Re-test all",
   "没有端口在跑：PAC 不指出口": "No port running: PAC points nowhere",
   "不接管：PAC 只提供地址": "Not taking over: PAC only serves the address",
-  "开才写系统代理/PAC，关掉恢复原值": "On writes system proxy/PAC; off restores the original values",
+  "开才写系统代理/PAC，关掉恢复原值":
+      "On writes system proxy/PAC; off restores the original values",
   "端口全停，已自动恢复接管前设置": "All ports stopped; pre-takeover settings restored",
   "逐口实测出口与连通性，可取消": "Tests exit and reachability per port; cancellable",
-  "运行端口出口 IP 不重复，撞了自动换节点": "Running ports keep distinct exit IPs; switches node on a clash",
-  "生成 PROCESS-NAME 规则；PAC 不按进程分流": "Creates PROCESS-NAME rules; PAC cannot split by process",
+  "运行端口出口 IP 不重复，撞了自动换节点":
+      "Running ports keep distinct exit IPs; switches node on a clash",
+  "生成 PROCESS-NAME 规则；PAC 不按进程分流":
+      "Creates PROCESS-NAME rules; PAC cannot split by process",
   "加一条「域名 → 端口档案」的规则": "Add a rule \\\"domain → port profile\\\"",
   "后缀含子域；精确只同名；关键词含即中。自上而下取先命中。": "Suffix covers subdomains; exact matches that name only; keyword matches when contained. Top-down, first hit wins.",
   "从运行中的应用里挑，自动生成规则": "Pick a running app; the rule is generated for you",
   "PAC 看不到进程：不开 TUN 时，请在软件里填目标端口。": "PAC cannot see processes: without TUN, set the target port inside that app.",
   "PAC 只有域名信息，没有进程。按进程分流：软件里填端口，或开 TUN。": "PAC knows domains only, no processes. Split by process: set the port in the app, or use TUN.",
-  "只监听 127.0.0.1；整站分流用 /pac/all.pac。": "Listens on 127.0.0.1 only; all-site routing uses /pac/all.pac.",
+  "只监听 127.0.0.1；整站分流用 /pac/all.pac。":
+      "Listens on 127.0.0.1 only; all-site routing uses /pac/all.pac.",
   "内置内核随包分发，自动定位": "Bundled kernel, located automatically",
   "系统代理 / TUN 同一时刻只给一个实例；端口只监听 127.0.0.1。": "System proxy / TUN go to one instance at a time; ports listen on 127.0.0.1 only.",
   "只修注册表与旧快捷方式，不动程序目录、订阅与配置。": "Fixes the registry and old shortcuts only; leaves program files, subscriptions and config alone.",
-  "服务模式＝整个应用提权，不装常驻服务": "Service mode = elevate the whole app; no background service",
+  "服务模式＝整个应用提权，不装常驻服务":
+      "Service mode = elevate the whole app; no background service",
   "用户模式＝当前用户权限；TUN 需管理员": "User mode = current user rights; TUN needs admin",
-  "开 TUN 需管理员；与其它客户端互斥，只一个生效": "TUN needs admin; exclusive with other clients, only one works",
+  "开 TUN 需管理员；与其它客户端互斥，只一个生效":
+      "TUN needs admin; exclusive with other clients, only one works",
   "关＝内置 DoH；开＝用下列解析器": "Off = built-in DoH; on = the resolvers below",
   "只管出口网卡，不改规则与 PAC": "Egress adapter only; rules and PAC untouched",
   "节点自动刷新（分钟，0=关）": "Auto refresh nodes (min, 0=off)",
@@ -710,18 +769,24 @@ const Map<String, String> kL10nEn = {
   "单端口一个进程；多实例每口一个进程。两者互斥，切换会停掉另一边。": "Single mode: one process. Multi: one per port. They are exclusive — switching stops the other side.",
   "点「启动」按这份订阅建池": "Press Start to build the pool from this subscription",
   "点一行切节点；延迟＝TCP 敲门": "Click a row to switch; latency = TCP knock",
-  "站点耗时在「站点连通性」；出口 IP 自动显示": "Site timing lives in Site reachability; exit IP shows automatically",
-  "耗时＝经本端口 DNS+TLS+首字节；节点延迟＝TCP 敲门": "Timing = DNS+TLS+first byte through this port; node latency = TCP knock",
+  "站点耗时在「站点连通性」；出口 IP 自动显示":
+      "Site timing lives in Site reachability; exit IP shows automatically",
+  "耗时＝经本端口 DNS+TLS+首字节；节点延迟＝TCP 敲门":
+      "Timing = DNS+TLS+first byte through this port; node latency = TCP knock",
   "默认九站，可增删改；多了卡内滚": "Nine sites by default; edit freely, scrolls in the card",
   "TCP 敲门延迟（ms），不打站点": "TCP knock latency (ms), no site requests",
   "粘贴订阅链接或本地 YAML 路径": "Paste a subscription URL or a local YAML path",
   "还没有订阅，去「订阅」页添加": "No subscriptions yet — add one on the Subscriptions page",
   "换地址会重下；绑定的端口不受影响": "A new URL re-downloads; bound ports are unaffected",
-  "全部节点进 PROXY 组，默认第一个": "All nodes go into the PROXY group; the first one is used by default",
-  "跑内置直连/拦截规则，出口同本口": "Runs the built-in direct/ad-block rules; exit stays this port's",
+  "全部节点进 PROXY 组，默认第一个":
+      "All nodes go into the PROXY group; the first one is used by default",
+  "跑内置直连/拦截规则，出口同本口":
+      "Runs the built-in direct/ad-block rules; exit stays this port's",
   "守护进程会抢；点「重新接管」再试": "A daemon may grab it back; click Take over again",
-  "类型来自 IP 库标注，仅供参考，可能误判": "Type comes from an IP database; reference only, may be wrong",
-  "拖动换位置并重排端口号（首位固定 7897）": "Drag to reorder and renumber ports (slot 1 stays 7897)",
+  "类型来自 IP 库标注，仅供参考，可能误判":
+      "Type comes from an IP database; reference only, may be wrong",
+  "拖动换位置并重排端口号（首位固定 7897）":
+      "Drag to reorder and renumber ports (slot 1 stays 7897)",
   "一个端口一个实例": "One port per instance",
   "走本端口后实时显示": "Shows live once traffic uses this port",
   "启动端口后有连接明细": "Connection rows appear after the port starts",
@@ -748,13 +813,23 @@ const Map<String, String> kL10nEn = {
   "先启动端口": "Start the port first",
   "逐节点标毫秒数": "Shows latency per node",
   "端口没跑，暂无流量": "No ports running, no samples",
-  "类型来自 IP 库，仅供参考，可能误判": "Type from an IP database — reference only, may be wrong",
-  "单口一个进程；多口每口一个。两者互斥。": "Single: one process; multi: one per port. They are mutually exclusive.",
+  "类型来自 IP 库，仅供参考，可能误判":
+      "Type from an IP database — reference only, may be wrong",
+  "单口一个进程；多口每口一个。两者互斥。":
+      "Single: one process; multi: one per port. They are mutually exclusive.",
   "点「启动」建池": "Click Start to build the pool",
   "点行切节点（延迟=敲门）": "Click a row to switch (latency = knock)",
-  "站点耗时见站点卡；出口 IP 自动出": "Site timing is in the sites card; exit IP shows up automatically",
+  "站点耗时见站点卡；出口 IP 自动出":
+      "Site timing is in the sites card; exit IP shows up automatically",
   "在软件里填 127.0.0.1:{0}": "Enter 127.0.0.1:{0} in that app",
   "敲门延迟 ms": "Knock latency ms",
+  "展开第一个端口卡片": "Show the first port card",
+  "隐藏第一个端口卡片": "Hide the first port card",
+  "打开": "Show",
+  "展开": "Expand",
+  "隐藏": "Hide",
+  "点一下展开第一个端口卡片": "Click to expand the first port card",
+  "站点连通性用哪个端口测": "Port used for site checks",
 };
 
 /// 简中 → 繁中（只记和简中不同的）
@@ -764,26 +839,33 @@ const Map<String, String> kL10nHant = {
   "打开所在文件夹": "開啟所在資料夾",
   "已下载到本地，可以直接安装：": "已下載到本機，可直接安裝：",
   "支持的系统": "支援的系統",
-  "Windows 10 1809 及以上 / Windows 11，仅 x64；不支持 32 位、ARM64、Windows 7 / 8": "Windows 10 1809 以上 / Windows 11，僅 x64；不支援 32 位元、ARM64、Windows 7 / 8",
+  "Windows 10 1809 及以上 / Windows 11，仅 x64；不支持 32 位、ARM64、Windows 7 / 8":
+      "Windows 10 1809 以上 / Windows 11，僅 x64；不支援 32 位元、ARM64、Windows 7 / 8",
   "还没有可用的本地副本，先在订阅页点一次「更新」": "還沒有可用的本地副本，先在訂閱頁點一次「更新」",
   "出口 IP 互斥": "出口 IP 互斥",
-  "打开后每个运行端口的真实出口 IP 不许重复：撞了就让没手动锁定的那口换同地区下一个节点": "打開后每個運行端口的真實出口 IP 不許重復：撞了就讓沒手動鎖定的那口換同地區下一個節點",
-  "打开后每个运行端口的真实出口 IP 不许重复：撞了就自动换同地区下一个节点": "打開后每個運行端口的真實出口 IP 不許重復：撞了就自動換同地區下一個節點",
+  "打开后每个运行端口的真实出口 IP 不许重复：撞了就让没手动锁定的那口换同地区下一个节点":
+      "打開后每個運行端口的真實出口 IP 不許重復：撞了就讓沒手動鎖定的那口換同地區下一個節點",
+  "打开后每个运行端口的真实出口 IP 不许重复：撞了就自动换同地区下一个节点":
+      "打開后每個運行端口的真實出口 IP 不許重復：撞了就自動換同地區下一個節點",
   "规则来源": "規則來源",
   "固定出口（默认）": "固定出口（默認）",
   "原规则（订阅策略组）": "原規則（訂閱策略組）",
   "自定义规则集": "自定義規則集",
-  "自定义规则集：跑本应用的国内直连/广告拦截规则，出口仍是本口固定地区节点。": "自定義規則集：跑本應用的國內直連/廣告攔截規則，出口仍是本口固定地區節點。",
+  "自定义规则集：跑本应用的国内直连/广告拦截规则，出口仍是本口固定地区节点。":
+      "自定義規則集：跑本應用的國內直連/廣告攔截規則，出口仍是本口固定地區節點。",
   "选择跑哪条订阅的整包规则": "選擇跑哪條訂閱的整包規則",
-  "这条订阅里没有 rules / 策略组，原规则模式起不来：请换一条，或改用固定出口": "這條訂閱里沒有 rules / 策略組，原規則模式起不來：請換一條，或改用固定出口",
+  "这条订阅里没有 rules / 策略组，原规则模式起不来：请换一条，或改用固定出口":
+      "這條訂閱里沒有 rules / 策略組，原規則模式起不來：請換一條，或改用固定出口",
   "自定义规则集 · 固定出口": "自定義規則集 · 固定出口",
   "没读到系统强调色，先用品牌蓝": "沒讀到系統強調色，先用品牌藍",
   "规则来源：订阅里没有规则，已回退本应用全局规则": "規則來源：訂閱里沒有規則，已回退本應用全局規則",
   "单端口：按订阅整包策略走，出口由订阅规则决定": "單端口：按訂閱整包策略走，出口由訂閱規則決定",
-  "原规则口 · 出口不固定": "原規則口 · 出口不固定",  "启动端口后再测这个端口的节点延迟": "啟動連接埠後再測這個連接埠的節點延遲",
+  "原规则口 · 出口不固定": "原規則口 · 出口不固定",
+  "启动端口后再测这个端口的节点延迟": "啟動連接埠後再測這個連接埠的節點延遲",
   "切换后全界面立即生效（导航、页内说明、提示与对话框）": "切換後全介面立即生效（導覽、頁內說明、提示與對話框）",
   "自动定位（同目录 bin\\mihomo.exe）": "自動定位（同目錄 bin\\mihomo.exe）",
-  "GPL-3.0（随包分发 bin\\mihomo.exe，许可见 NOTICE.md）": "GPL-3.0（隨包分發 bin\\mihomo.exe，許可見 NOTICE.md）",
+  "GPL-3.0（随包分发 bin\\mihomo.exe，许可见 NOTICE.md）":
+      "GPL-3.0（隨包分發 bin\\mihomo.exe，許可見 NOTICE.md）",
   "BSD-3-Clause（Flutter 官方许可）": "BSD-3-Clause（Flutter 官方許可）",
   "Copyright (C) 2026 EgressNest contributors\n本程序以 GNU General Public License v3.0 发布，不提供任何担保（GPL-3.0 第 15、16 条）。\n可自由使用、修改、再分发；再分发时须同样以 GPL-3.0 提供源码，并保留 LICENSE 与 NOTICE.md。": "Copyright (C) 2026 EgressNest contributors\n本程序以 GNU General Public License v3.0 發布，不提供任何擔保（GPL-3.0 第 15、16 條）。\n可自由使用、修改、再分發；再分發時須同樣以 GPL-3.0 提供源碼，并保留 LICENSE 與 NOTICE.md。",
   "mihomo 以 GPL-3.0 发布（其二进制另链接少量 MPL-2.0 模块），本程序随包分发的是上游未修改的官方二进制。\n源码：https://github.com/MetaCubeX/mihomo（v1.19.36）": "mihomo 以 GPL-3.0 發布（其二進制另鏈接少量 MPL-2.0 模塊），本程序隨包分發的是上游未修改的官方二進制。\n源碼：https://github.com/MetaCubeX/mihomo（v1.19.36）",
@@ -838,7 +920,8 @@ const Map<String, String> kL10nHant = {
   "流量": "流量",
   "停止 {0}": "停止 {0}",
   "端口 {0}": "端口 {0}",
-  "选中后按进程名（PROCESS-NAME）生成规则；PAC 看不到进程，要真正按软件分流得开 TUN，或者在该软件里直接填目标端口。": "选中后按进程名（PROCESS-NAME）生成规则；PAC 看不到进程，要真正按软件分流得开 TUN，或者在该软件里直接填目标端口。",
+  "选中后按进程名（PROCESS-NAME）生成规则；PAC 看不到进程，要真正按软件分流得开 TUN，或者在该软件里直接填目标端口。":
+      "选中后按进程名（PROCESS-NAME）生成规则；PAC 看不到进程，要真正按软件分流得开 TUN，或者在该软件里直接填目标端口。",
   "添加": "添加",
   "后缀：youtube.com 同时命中 www.youtube.com 等子域；精确：只命中完全相同的域名；关键词：域名里含这个词就命中（如 goog）。顺序从上到下就是优先级，先命中先用；停用的规则不写进 PAC。保存时按「匹配方式 + 域名」去重。": "后缀：youtube.com 同时命中 www.youtube.com 等子域；精确：只命中完全相同的域名；关键词：域名里含这个词就命中（如 goog）。顺序从上到下就是优先级，先命中先用；停用的规则不写进 PAC。保存时按「匹配方式 + 域名」去重。",
   "域名，如 youtube.com": "域名，如 youtube.com",
@@ -853,7 +936,8 @@ const Map<String, String> kL10nHant = {
   "去重丢": "去重丢",
   "已保存：PAC {0}": "已保存：PAC {0}",
   "分流 PAC": "分流 PAC",
-  "系统代理 / TUN 是全局资源，同一时刻只能一个实例接管；多端口用于不同程序走不同出口。端口只监听 127.0.0.1，不对外网开放。": "系统代理 / TUN 是全局资源，同一时刻只能一个实例接管；多端口用于不同程序走不同出口。端口只监听 127.0.0.1，不对外网开放。",
+  "系统代理 / TUN 是全局资源，同一时刻只能一个实例接管；多端口用于不同程序走不同出口。端口只监听 127.0.0.1，不对外网开放。":
+      "系统代理 / TUN 是全局资源，同一时刻只能一个实例接管；多端口用于不同程序走不同出口。端口只监听 127.0.0.1，不对外网开放。",
   "桌面": "桌面",
   "可用": "可用",
   "服务模式：内核用管理员权限运行，TUN 与系统代理不再受普通权限限制。本工具不安装常驻 Windows 服务（Clash Verge 装的是 clash-verge-service），等价做法是让整个应用提权——点「以管理员身份重启」，UAC 确认一次即可。": "服务模式：内核用管理员权限运行，TUN 与系统代理不再受普通权限限制。本工具不安装常驻 Windows 服务（Clash Verge 装的是 clash-verge-service），等价做法是让整个应用提权——点「以管理员身份重启」，UAC 确认一次即可。",
@@ -868,7 +952,8 @@ const Map<String, String> kL10nHant = {
   "停止后可改端口": "停止后可改端口",
   "代理地址": "代理地址",
   "出口 IP": "出口 IP",
-  "单端口只跑一个进程一个端口，日常上网就用它；多实例每个端口一个进程，用来分工。两者互斥：切到单端口会把多实例全停掉，切回来需要重新启动。": "单端口只跑一个进程一个端口，日常上网就用它；多实例每个端口一个进程，用来分工。两者互斥：切到单端口会把多实例全停掉，切回来需要重新启动。",
+  "单端口只跑一个进程一个端口，日常上网就用它；多实例每个端口一个进程，用来分工。两者互斥：切到单端口会把多实例全停掉，切回来需要重新启动。":
+      "单端口只跑一个进程一个端口，日常上网就用它；多实例每个端口一个进程，用来分工。两者互斥：切到单端口会把多实例全停掉，切回来需要重新启动。",
   "{0}/{1} 通": "{0}/{1} 通",
   "更新于 {0}": "更新于 {0}",
   "更新于 {0}（旧）": "更新於 {0}（舊）",
@@ -889,15 +974,18 @@ const Map<String, String> kL10nHant = {
   "{0}/{1} 端口在跑": "{0}/{1} 端口在跑",
   "近 90 秒": "近 90 秒",
   "按端口": "按端口",
-  "下行 / 上行": "下行 / 上行",  " · 与出口地区不一致，有泄漏风险": " · 與出口地區不一致，有泄漏風險",
+  "下行 / 上行": "下行 / 上行",
+  " · 与出口地区不一致，有泄漏风险": " · 與出口地區不一致，有泄漏風險",
   " · 与出口地区一致": " · 與出口地區一致",
   "（无窗口）": "（無窗口）",
   "（暂无日志，启动实例后会写在这里）": "（暫無日志，啟動實例后會寫在這里）",
   ")}，浏览器会连不上": ")}，瀏覽器會連不上",
   "1 分钟": "1 分鐘",
-  "① 新内核 `-v` 能跑出版本号；② 用它 `-t` 加载当前实例的 config.yaml，": "① 新內核 `-v` 能跑出版本號；② 用它 `-t` 加載當前實例的 config.yaml，",
+  "① 新内核 `-v` 能跑出版本号；② 用它 `-t` 加载当前实例的 config.yaml，":
+      "① 新內核 `-v` 能跑出版本號；② 用它 `-t` 加載當前實例的 config.yaml，",
   "15 分钟": "15 分鐘",
-  "② 进程流量先进内核（TUN 模式）再用 PROCESS-NAME 匹配——当前版本没有开 TUN，": "② 進程流量先進內核（TUN 模式）再用 PROCESS-NAME 匹配——當前版本沒有開 TUN，",
+  "② 进程流量先进内核（TUN 模式）再用 PROCESS-NAME 匹配——当前版本没有开 TUN，":
+      "② 進程流量先進內核（TUN 模式）再用 PROCESS-NAME 匹配——當前版本沒有開 TUN，",
   "5 分钟": "5 分鐘",
   "安装目录下没有 LICENSE": "安裝目錄下沒有 LICENSE",
   "安装目录下没有 NOTICE.md": "安裝目錄下沒有 NOTICE.md",
@@ -906,7 +994,8 @@ const Map<String, String> kL10nHant = {
   "保存设置": "保存設置",
   "备份规则": "備份規則",
   "备注": "備注",
-  "本工具不安装常驻 Windows 服务（Clash Verge 装的是 clash-verge-service），": "本工具不安裝常駐 Windows 服務（Clash Verge 裝的是 clash-verge-service），",
+  "本工具不安装常驻 Windows 服务（Clash Verge 装的是 clash-verge-service），":
+      "本工具不安裝常駐 Windows 服務（Clash Verge 裝的是 clash-verge-service），",
   "本应用": "本應用",
   "闭源使用；不放订阅链接、不上传配置": "閉源使用；不放訂閱鏈接、不上傳配置",
   "编辑": "編輯",
@@ -940,9 +1029,11 @@ const Map<String, String> kL10nHant = {
   "单端口模式": "單端口模式",
   "单端口设置已保存": "單端口設置已保存",
   "单端口与多实例的区别": "單端口與多實例的區別",
-  "单端口只跑一个进程一个端口，日常上网就用它；多实例每个端口一个进程，用来分工。": "單端口只跑一個進程一個端口，日常上網就用它；多實例每個端口一個進程，用來分工。",
+  "单端口只跑一个进程一个端口，日常上网就用它；多实例每个端口一个进程，用来分工。":
+      "單端口只跑一個進程一個端口，日常上網就用它；多實例每個端口一個進程，用來分工。",
   "单个节点": "單個節點",
-  "单个实例是 /pac/<实例ID>.pac，整体分流用 /pac/all.pac；只监听 127.0.0.1。": "單個實例是 /pac/<實例ID>.pac，整體分流用 /pac/all.pac；只監聽 127.0.0.1。",
+  "单个实例是 /pac/<实例ID>.pac，整体分流用 /pac/all.pac；只监听 127.0.0.1。":
+      "單個實例是 /pac/<實例ID>.pac，整體分流用 /pac/all.pac；只監聽 127.0.0.1。",
   "单口使用": "單口使用",
   "单口使用中": "單口使用中",
   "单口已用": "單口已用",
@@ -966,14 +1057,17 @@ const Map<String, String> kL10nHant = {
   "地区池": "地區池",
   "地区池设置已保存": "地區池設置已保存",
   "等待采样…": "等待采樣…",
-  "等价做法是让整个应用提权——点「以管理员身份重启」，UAC 确认一次即可。": "等價做法是讓整個應用提權——點「以管理員身份重啟」，UAC 確認一次即可。",
+  "等价做法是让整个应用提权——点「以管理员身份重启」，UAC 确认一次即可。":
+      "等價做法是讓整個應用提權——點「以管理員身份重啟」，UAC 確認一次即可。",
   "第三方声明": "第三方聲明",
   "第一次会顺带抽取应用图标，可能要一两秒": "第一次會順帶抽取應用圖標，可能要一兩秒",
-  "点「选择进程」从正在运行的应用里挑（Chrome、Muse、Steam…），": "點「選擇進程」從正在運行的應用里挑（Chrome、Muse、Steam…），",
+  "点「选择进程」从正在运行的应用里挑（Chrome、Muse、Steam…），":
+      "點「選擇進程」從正在運行的應用里挑（Chrome、Muse、Steam…），",
   "点击「下载测速」，流量会经过该实例的端口与当前节点": "點擊「下載測速」，流量會經過該實例的端口與當前節點",
   "点上面的「节点延迟测试」": "點上面的「節點延遲測試」",
   "点右上「测延迟」后，这里按行列出每个节点的毫秒数": "點右上「測延遲」后，這里按行列出每個節點的毫秒數",
-  "点右上「添加订阅」，粘贴订阅链接或填本地 YAML 路径；之后再从列表里挑给哪个端口用。": "點右上「添加訂閱」，粘貼訂閱鏈接或填本地 YAML 路徑；之后再從列表里挑給哪個端口用。",
+  "点右上「添加订阅」，粘贴订阅链接或填本地 YAML 路径；之后再从列表里挑给哪个端口用。":
+      "點右上「添加訂閱」，粘貼訂閱鏈接或填本地 YAML 路徑；之后再從列表里挑給哪個端口用。",
   "点右上角「启动」，起来后这里会列出全部节点": "點右上角「啟動」，起來后這里會列出全部節點",
   "钉住当前节点": "釘住當前節點",
   "钉住这个节点（自动切换不动它）": "釘住這個節點（自動切換不動它）",
@@ -986,7 +1080,8 @@ const Map<String, String> kL10nHant = {
   "动态取色": "動態取色",
   "读取节点失败": "讀取節點失敗",
   "读取系统强调色": "讀取系統強調色",
-  "端口被别的程序占用了（可能是 Clash Verge 或其他代理），换一个端口再试": "端口被別的程序占用了（可能是 Clash Verge 或其他代理），換一個端口再試",
+  "端口被别的程序占用了（可能是 Clash Verge 或其他代理），换一个端口再试":
+      "端口被別的程序占用了（可能是 Clash Verge 或其他代理），換一個端口再試",
   "端口档案": "端口檔案",
   "端口都没在跑，没有流量": "端口都沒在跑，沒有流量",
   "端口都没在跑，暂时没有流量": "端口都沒在跑，暫時沒有流量",
@@ -1014,10 +1109,12 @@ const Map<String, String> kL10nHant = {
   "勾上后默认端口挂了直接失败，不悄悄退回直连。": "勾上后默認端口掛了直接失敗，不悄悄退回直連。",
   "关闭": "關閉",
   "关窗口时最小化到托盘": "關窗口時最小化到托盤",
-  "关掉就用内置的阿里/腾讯 DoH；打开后用下面这串自定义解析器（每行一个）。": "關掉就用內置的阿里/騰訊 DoH；打開后用下面這串自定義解析器（每行一個）。",
+  "关掉就用内置的阿里/腾讯 DoH；打开后用下面这串自定义解析器（每行一个）。":
+      "關掉就用內置的阿里/騰訊 DoH；打開后用下面這串自定義解析器（每行一個）。",
   "关键词": "關鍵詞",
   "关键词，如 goog": "關鍵詞，如 goog",
-  "关键词：域名里含这个词就命中（如 goog）。顺序从上到下就是优先级，先命中先用；": "關鍵詞：域名里含這個詞就命中（如 goog）。順序從上到下就是優先級，先命中先用；",
+  "关键词：域名里含这个词就命中（如 goog）。顺序从上到下就是优先级，先命中先用；":
+      "關鍵詞：域名里含這個詞就命中（如 goog）。順序從上到下就是優先級，先命中先用；",
   "关键目录": "關鍵目錄",
   "关于": "關於",
   "关于与开源许可": "關於與開源許可",
@@ -1046,7 +1143,8 @@ const Map<String, String> kL10nHant = {
   "还原并关闭接管": "還原并關閉接管",
   "后续单独接入，不迁移整套 fluent_ui。": "后續單獨接入，不遷移整套 fluent_ui。",
   "后缀": "后綴",
-  "后缀：youtube.com 同时命中 www.youtube.com 等子域；精确：只命中完全相同的域名；": "后綴：youtube.com 同時命中 www.youtube.com 等子域；精確：只命中完全相同的域名；",
+  "后缀：youtube.com 同时命中 www.youtube.com 等子域；精确：只命中完全相同的域名；":
+      "后綴：youtube.com 同時命中 www.youtube.com 等子域；精確：只命中完全相同的域名；",
   "花 8 秒从这里下一个大文件，算出真实速度": "花 8 秒從這里下一個大文件，算出真實速度",
   "换个关键词，或按 Esc 关掉": "換個關鍵詞，或按 Esc 關掉",
   "换个关键词，或清空搜索框": "換個關鍵詞，或清空搜索框",
@@ -1060,7 +1158,8 @@ const Map<String, String> kL10nHant = {
   "会同时停止进程并删掉该实例的配置目录。": "會同時停止進程并刪掉該實例的配置目錄。",
   "活动连接": "活動連接",
   "活跃连接": "活躍連接",
-  "加一条「youtube.com → 某个端口档案」，走这个 PAC 的浏览器就只把该站交给那个端口": "加一條「youtube.com → 某個端口檔案」，走這個 PAC 的瀏覽器就只把該站交給那個端口",
+  "加一条「youtube.com → 某个端口档案」，走这个 PAC 的浏览器就只把该站交给那个端口":
+      "加一條「youtube.com → 某個端口檔案」，走這個 PAC 的瀏覽器就只把該站交給那個端口",
   "检测": "檢測",
   "检测中": "檢測中",
   "检测中…": "檢測中…",
@@ -1101,7 +1200,8 @@ const Map<String, String> kL10nHant = {
   "开始测速": "開始測速",
   "看连接": "看連接",
   "可选": "可選",
-  "可自由使用、修改、再分发；再分发时须同样以 GPL-3.0 提供源码，并保留 LICENSE 与 NOTICE.md。": "可自由使用、修改、再分發；再分發時須同樣以 GPL-3.0 提供源碼，并保留 LICENSE 與 NOTICE.md。",
+  "可自由使用、修改、再分发；再分发时须同样以 GPL-3.0 提供源码，并保留 LICENSE 与 NOTICE.md。":
+      "可自由使用、修改、再分發；再分發時須同樣以 GPL-3.0 提供源碼，并保留 LICENSE 與 NOTICE.md。",
   "快捷键": "快捷鍵",
   "拉黑（永不自动选）": "拉黑（永不自動選）",
   "累计上行": "累計上行",
@@ -1137,7 +1237,8 @@ const Map<String, String> kL10nHant = {
   "名称（留空自动取域名/文件名）": "名稱（留空自動取域名/文件名）",
   "模拟": "模擬",
   "默认不接管：系统代理保持原样，PAC 只提供地址给浏览器插件": "默認不接管：系統代理保持原樣，PAC 只提供地址給瀏覽器插件",
-  "默认关。开启后本机全部流量进内核，但会和 Clash Verge / FlClash 抢 TUN 网卡，": "默認關。開啟后本機全部流量進內核，但會和 Clash Verge / FlClash 搶 TUN 網卡，",
+  "默认关。开启后本机全部流量进内核，但会和 Clash Verge / FlClash 抢 TUN 网卡，":
+      "默認關。開啟后本機全部流量進內核，但會和 Clash Verge / FlClash 搶 TUN 網卡，",
   "默认关闭：只绑 127.0.0.1，别的机器连不上": "默認關閉：只綁 127.0.0.1，別的機器連不上",
   "默认走向": "默認走向",
   "默认走向的端口现在没在运行：没命中规则的域名会连不上。": "默認走向的端口現在沒在運行：沒命中規則的域名會連不上。",
@@ -1153,7 +1254,8 @@ const Map<String, String> kL10nHant = {
   "内置内核随安装包分发，自动定位，不需要手动指定路径": "內置內核隨安裝包分發，自動定位，不需要手動指定路徑",
   "配置备份": "配置備份",
   "配置文件完整路径": "配置文件完整路徑",
-  "配置语法（mixed-port、external-controller、dns、rules）必须全部通过；": "配置語法（mixed-port、external-controller、dns、rules）必須全部通過；",
+  "配置语法（mixed-port、external-controller、dns、rules）必须全部通过；":
+      "配置語法（mixed-port、external-controller、dns、rules）必須全部通過；",
   "匹配方式与优先级说明": "匹配方式與優先級說明",
   "启动": "啟動",
   "启动单端口": "啟動單端口",
@@ -1182,7 +1284,8 @@ const Map<String, String> kL10nHant = {
   "删除": "刪除",
   "删掉这条规则": "刪掉這條規則",
   "删掉这条软件规则": "刪掉這條軟件規則",
-  "上面几项都会写进每个实例的配置，改完需要重启对应端口才生效；不会动你已有的订阅与节点选择。": "上面幾項都會寫進每個實例的配置，改完需要重啟對應端口才生效；不會動你已有的訂閱與節點選擇。",
+  "上面几项都会写进每个实例的配置，改完需要重启对应端口才生效；不会动你已有的订阅与节点选择。":
+      "上面幾項都會寫進每個實例的配置，改完需要重啟對應端口才生效；不會動你已有的訂閱與節點選擇。",
   "上移（优先级更高）": "上移（優先級更高）",
   "设置": "設置",
   "失败就拒绝连接": "失敗就拒絕連接",
@@ -1193,7 +1296,8 @@ const Map<String, String> kL10nHant = {
   "收起这个应用的具体进程": "收起這個應用的具體進程",
   "手动": "手動",
   "手动加一行，进程名自己填": "手動加一行，進程名自己填",
-  "守护进程会每十几秒抢一次；点「重新接管」再试，或先关掉那个客户端的系统代理": "守護進程會每十幾秒搶一次；點「重新接管」再試，或先關掉那個客戶端的系統代理",
+  "守护进程会每十几秒抢一次；点「重新接管」再试，或先关掉那个客户端的系统代理":
+      "守護進程會每十幾秒搶一次；點「重新接管」再試，或先關掉那個客戶端的系統代理",
   "数据目录": "數據目錄",
   "数据目录里含订阅与节点配置，别整包外发。": "數據目錄里含訂閱與節點配置，別整包外發。",
   "数据与限制": "數據與限制",
@@ -1204,8 +1308,10 @@ const Map<String, String> kL10nHant = {
   "搜索页面、端口或操作…": "搜索頁面、端口或操作…",
   "搜域名 / 进程 / 规则": "搜域名 / 進程 / 規則",
   "搜域名 / 目标端口": "搜域名 / 目標端口",
-  "所以 PROCESS-NAME 只在目标端口的内核配置里预置，等你自己把该进程的流量导进来才生效。": "所以 PROCESS-NAME 只在目標端口的內核配置里預置，等你自己把該進程的流量導進來才生效。",
-  "所以随时能回滚。脱敏版把订阅链接、实例密钥、局域网密码替换成「（已脱敏）」。": "所以隨時能回滾。脫敏版把訂閱鏈接、實例密鑰、局域網密碼替換成「（已脫敏）」。",
+  "所以 PROCESS-NAME 只在目标端口的内核配置里预置，等你自己把该进程的流量导进来才生效。":
+      "所以 PROCESS-NAME 只在目標端口的內核配置里預置，等你自己把該進程的流量導進來才生效。",
+  "所以随时能回滚。脱敏版把订阅链接、实例密钥、局域网密码替换成「（已脱敏）」。":
+      "所以隨時能回滾。脫敏版把訂閱鏈接、實例密鑰、局域網密碼替換成「（已脫敏）」。",
   "提高优先级": "提高優先級",
   "添加订阅": "添加訂閱",
   "停用的规则不写进 PAC。保存时按「匹配方式 + 域名」去重。": "停用的規則不寫進 PAC。保存時按「匹配方式 + 域名」去重。",
@@ -1213,7 +1319,8 @@ const Map<String, String> kL10nHant = {
   "停用这条规则（保留但不生效）": "停用這條規則（保留但不生效）",
   "停止单端口": "停止單端口",
   "同一时刻只能有一个生效。用户模式下建 TUN 需要管理员权限，": "同一時刻只能有一個生效。用戶模式下建 TUN 需要管理員權限，",
-  "托盘：图标悬停显示上下行速率，右键菜单可「启动全部 / 停止全部 / 显示窗口 / 退出」": "托盤：圖標懸停顯示上下行速率，右鍵菜單可「啟動全部 / 停止全部 / 顯示窗口 / 退出」",
+  "托盘：图标悬停显示上下行速率，右键菜单可「启动全部 / 停止全部 / 显示窗口 / 退出」":
+      "托盤：圖標懸停顯示上下行速率，右鍵菜單可「啟動全部 / 停止全部 / 顯示窗口 / 退出」",
   "托盘图标（悬停看速率，右键启停）": "托盤圖標（懸停看速率，右鍵啟停）",
   "托盘与全局快捷键": "托盤與全局快捷鍵",
   "外观": "外觀",
@@ -1236,7 +1343,8 @@ const Map<String, String> kL10nHant = {
   "无可用端口": "無可用端口",
   "无可用节点": "無可用節點",
   "系统": "系統",
-  "系统代理 / TUN 是全局资源，同一时刻只能一个实例接管；多端口用于不同程序走不同出口。": "系統代理 / TUN 是全局資源，同一時刻只能一個實例接管；多端口用于不同程序走不同出口。",
+  "系统代理 / TUN 是全局资源，同一时刻只能一个实例接管；多端口用于不同程序走不同出口。":
+      "系統代理 / TUN 是全局資源，同一時刻只能一個實例接管；多端口用于不同程序走不同出口。",
   "系统代理 / TUN 与多端口的区别": "系統代理 / TUN 與多端口的區別",
   "系统里一个进程都没读到，点刷新再试": "系統里一個進程都沒讀到，點刷新再試",
   "下载测速": "下載測速",
@@ -1256,11 +1364,14 @@ const Map<String, String> kL10nHant = {
   "选择新的 mihomo 内核": "選擇新的 mihomo 內核",
   "选择一个备份文件": "選擇一個備份文件",
   "选择一个地区池": "選擇一個地區池",
-  "选中后按进程名（PROCESS-NAME）生成规则；PAC 看不到进程，": "選中后按進程名（PROCESS-NAME）生成規則；PAC 看不到進程，",
+  "选中后按进程名（PROCESS-NAME）生成规则；PAC 看不到进程，":
+      "選中后按進程名（PROCESS-NAME）生成規則；PAC 看不到進程，",
   "延迟": "延遲",
   "延迟阈值（毫秒）": "延遲閾值（毫秒）",
-  "要按进程分流只有两条路：① 每个软件自己填端口（本页给的就是这个指引）；": "要按進程分流只有兩條路：① 每個軟件自己填端口（本頁給的就是這個指引）；",
-  "要让 PROCESS-NAME 真正按进程分流，得开 TUN 让该进程流量先进内核；": "要讓 PROCESS-NAME 真正按進程分流，得開 TUN 讓該進程流量先進內核；",
+  "要按进程分流只有两条路：① 每个软件自己填端口（本页给的就是这个指引）；":
+      "要按進程分流只有兩條路：① 每個軟件自己填端口（本頁給的就是這個指引）；",
+  "要让 PROCESS-NAME 真正按进程分流，得开 TUN 让该进程流量先进内核；":
+      "要讓 PROCESS-NAME 真正按進程分流，得開 TUN 讓該進程流量先進內核；",
   "要真正按软件分流得开 TUN，或者在该软件里直接填目标端口。": "要真正按軟件分流得開 TUN，或者在該軟件里直接填目標端口。",
   "页面 · Ctrl+1": "頁面 · Ctrl+1",
   "页面 · Ctrl+2": "頁面 · Ctrl+2",
@@ -1295,14 +1406,17 @@ const Map<String, String> kL10nHant = {
   "以管理员身份重启": "以管理員身份重啟",
   "异常": "異常",
   "应用进程": "應用進程",
-  "影响面：内核大版本变更常见坑是 mixed-port/listeners 字段改名、": "影響面：內核大版本變更常見坑是 mixed-port/listeners 字段改名、",
+  "影响面：内核大版本变更常见坑是 mixed-port/listeners 字段改名、":
+      "影響面：內核大版本變更常見坑是 mixed-port/listeners 字段改名、",
   "用户": "用戶",
   "用户模式": "用戶模式",
-  "用户模式：内核以当前用户权限运行，不弹 UAC；开 TUN 需要管理员，起不来时会如实报错。": "用戶模式：內核以當前用戶權限運行，不彈 UAC；開 TUN 需要管理員，起不來時會如實報錯。",
+  "用户模式：内核以当前用户权限运行，不弹 UAC；开 TUN 需要管理员，起不来时会如实报错。":
+      "用戶模式：內核以當前用戶權限運行，不彈 UAC；開 TUN 需要管理員，起不來時會如實報錯。",
   "用自动": "用自動",
   "有未保存的改动": "有未保存的改動",
   "语言": "語言",
-  "源码：https://github.com/MetaCubeX/mihomo（v1.19.36）": "源碼：https://github.com/MetaCubeX/mihomo（v1.19.36）",
+  "源码：https://github.com/MetaCubeX/mihomo（v1.19.36）":
+      "源碼：https://github.com/MetaCubeX/mihomo（v1.19.36）",
   "远程订阅": "遠程訂閱",
   "运行环境": "運行環境",
   "运行模式": "運行模式",
@@ -1322,7 +1436,8 @@ const Map<String, String> kL10nHant = {
   "这条规则指向的端口没在运行，命中后会连不上。": "這條規則指向的端口沒在運行，命中后會連不上。",
   "整条订阅": "整條訂閱",
   "所选订阅的全部节点都进 PROXY，内核自动挑": "所選訂閱的全部節點都進 PROXY，內核自動挑",
-  "整条订阅的全部节点都会进 PROXY 组，默认用第一个，可在总览卡片里换。": "整條訂閱的全部節點都會進 PROXY 組，默認用第一個，可在總覽卡片里換。",
+  "整条订阅的全部节点都会进 PROXY 组，默认用第一个，可在总览卡片里换。":
+      "整條訂閱的全部節點都會進 PROXY 組，默認用第一個，可在總覽卡片里換。",
   "正在挨个连节点，稍等": "正在挨個連節點，稍等",
   "正在读取节点…": "正在讀取節點…",
   "正在枚举进程…": "正在枚舉進程…",
@@ -1352,18 +1467,23 @@ const Map<String, String> kL10nHant = {
   "总下行": "總下行",
   "DNS 覆写": "DNS 覆寫",
   "DNS 泄漏自检": "DNS 泄漏自檢",
-  "Mica / Acrylic 材质：需要 Win11 DWM 接口，本轮先保留现成自绘标题栏，": "Mica / Acrylic 材質：需要 Win11 DWM 接口，本輪先保留現成自繪標題欄，",
-  "mihomo 内核 (*.exe)|*.exe|所有文件 (*.*)|*.*": "mihomo 內核 (*.exe)|*.exe|所有文件 (*.*)|*.*",
+  "Mica / Acrylic 材质：需要 Win11 DWM 接口，本轮先保留现成自绘标题栏，":
+      "Mica / Acrylic 材質：需要 Win11 DWM 接口，本輪先保留現成自繪標題欄，",
+  "mihomo 内核 (*.exe)|*.exe|所有文件 (*.*)|*.*":
+      "mihomo 內核 (*.exe)|*.exe|所有文件 (*.*)|*.*",
   "PAC 地址规则": "PAC 地址規則",
   "PAC 服务": "PAC 服務",
-  "PAC 是浏览器/系统按域名来问「这个域名走哪个代理」，协议里没有进程信息。": "PAC 是瀏覽器/系統按域名來問「這個域名走哪個代理」，協議里沒有進程信息。",
+  "PAC 是浏览器/系统按域名来问「这个域名走哪个代理」，协议里没有进程信息。":
+      "PAC 是瀏覽器/系統按域名來問「這個域名走哪個代理」，協議里沒有進程信息。",
   "PAC 未运行": "PAC 未運行",
   "PAC 只看得到域名、看不到进程：软件规则不会由 PAC 生效。": "PAC 只看得到域名、看不到進程：軟件規則不會由 PAC 生效。",
   "EgressNest · 多端口代理控制台": "EgressNest · 多端口代理控制臺",
   "TUN 关": "TUN 關",
   "TUN 开": "TUN 開",
-  "url-test 组类型大小写、以及 fake-ip 与 TUN 的配合方式，本应用在切换节点时": "url-test 組類型大小寫、以及 fake-ip 與 TUN 的配合方式，本應用在切換節點時",
-  "现在没有端口在跑：PAC 里没有任何出口，不会指向死端口；端口起来后才指到它": "現在沒有端口在跑：PAC 里沒有任何出口，不會指向死端口；端口起來後才指到它",
+  "url-test 组类型大小写、以及 fake-ip 与 TUN 的配合方式，本应用在切换节点时":
+      "url-test 組類型大小寫、以及 fake-ip 與 TUN 的配合方式，本應用在切換節點時",
+  "现在没有端口在跑：PAC 里没有任何出口，不会指向死端口；端口起来后才指到它":
+      "現在沒有端口在跑：PAC 里沒有任何出口，不會指向死端口；端口起來後才指到它",
   "端口全停，已自动关闭接管并恢复接管前的系统代理设置": "端口全停，已自動關閉接管並恢復接管前的系統代理設置",
   "拒绝，不直连": "拒絕，不直連",
 
@@ -1381,14 +1501,16 @@ const Map<String, String> kL10nHant = {
   "类型查询中": "類型查詢中",
   "IP 库标记为代理（proxy）": "IP 資料庫標記為代理（proxy）",
   "出口类型为 IP 数据库标注，仅供参考，可能误判": "出口類型為 IP 資料庫標註，僅供參考，可能誤判",
-  "出口类型（机房 / 住宅 / 移动网络）来自 IP 数据库标注（ip-api），仅供参考，可能误判：广播 IP、住宅转售、数据库滞后。": "出口類型（機房 / 住宅 / 移動網路）來自 IP 資料庫標註（ip-api），僅供參考，可能誤判：廣播 IP、住宅轉售、資料庫滯後。",
+  "出口类型（机房 / 住宅 / 移动网络）来自 IP 数据库标注（ip-api），仅供参考，可能误判：广播 IP、住宅转售、数据库滞后。":
+      "出口類型（機房 / 住宅 / 移動網路）來自 IP 資料庫標註（ip-api），僅供參考，可能誤判：廣播 IP、住宅轉售、資料庫滯後。",
   "已经是最新版本。": "已是最新版本。",
   "版本来自本仓库的 GitHub Releases，只作提示。": "版本來自本倉庫的 GitHub Releases，僅作提示。",
   "可以手动到仓库发版页查看。": "也可以手動到倉庫發版頁查看。",
   "打开发版页": "開啟發版頁",
   "隐藏超时节点": "隱藏超時節點",
   "开=只留通的和未测的；关=超时节点也显示": "開=只留通的和未測的；關=超時節點也顯示",
-  "打开才写系统代理/PAC（至少要有一个端口在跑）；关掉按接管前的备份恢复原值": "打開才寫入系統代理/PAC（至少要有一個端口在跑）；關掉按接管前的備份恢復原值",
+  "打开才写系统代理/PAC（至少要有一个端口在跑）；关掉按接管前的备份恢复原值":
+      "打開才寫入系統代理/PAC（至少要有一個端口在跑）；關掉按接管前的備份恢復原值",
   "正在检测出口 IP": "正在檢測出口 IP",
   "还没检测出口 IP": "還沒檢測出口 IP",
   "出口 IP · 地区 · 类型 · 延迟": "出口 IP · 地區 · 類型 · 延遲",
@@ -1402,7 +1524,8 @@ const Map<String, String> kL10nHant = {
   "安装与系统代理残留": "安裝與系統代理殘留",
   "检查安装位置、卸载项、开机自启、改名前的旧键与旧快捷方式，以及系统代理/PAC 是否还指向本应用已经不在的端口；发现问题就地修正或清掉。只动注册表与旧快捷方式，删不动程序目录，也不碰订阅与配置。": "檢查安裝位置、卸載項、開機自啟、改名前的舊鍵與舊捷徑，以及系統代理/PAC 是否還指向本應用已不在的端口；發現問題就地修正或清掉。只動註冊表與舊捷徑，不動程式目錄，也不碰訂閱與配置。",
   "检查": "檢查",
-  "节点测延迟定时任务（分钟，0=关；另外启动、刷新订阅各测一次，手动切节点按需测）": "節點測延遲定時任務（分鐘，0=關；另外啟動、刷新訂閱各測一次，手動切節點按需測）",
+  "节点测延迟定时任务（分钟，0=关；另外启动、刷新订阅各测一次，手动切节点按需测）":
+      "節點測延遲定時任務（分鐘，0=關；另外啟動、刷新訂閱各測一次，手動切節點按需測）",
   "已关闭周期测延迟（启动/刷新订阅仍各测一次）": "已關閉週期測延遲（啟動/刷新訂閱仍各測一次）",
   "内存": "記憶體",
   "已预选，启动后直接用这个节点": "已預選，啟動後直接用這個節點",
@@ -1415,37 +1538,47 @@ const Map<String, String> kL10nHant = {
   "收起全部": "收起全部",
   "已选择": "已選擇",
   "池内节点": "池內節點",
-  "点右上「启动」后，会用上面这个订阅建池；全局/规则按「分流模式」走，端口固定在 127.0.0.1。": "點右上「啟動」後，會用上面這個訂閱建池；全域/規則按「分流模式」走，端口固定在 127.0.0.1。",
-  "起来后这里列出全部节点，点一行即切过去；「节点延迟」是到节点服务器的 TCP 敲门，和路由器后台量级可比。": "起來後這裡列出全部節點，點一行即切過去；「節點延遲」是到節點伺服器的 TCP 敲門，和路由器後台量級可比。",
-  "站点耗时在「站点连通性」里，每站热连接两枪取中位数；出口 IP 启动后自动显示，切节点会跟着刷新。": "站點耗時在「站點連通性」裡，每站熱連接兩槍取中位數；出口 IP 啟動後自動顯示，切節點會跟著刷新。",
-  "站点耗时＝经本端口 DNS+TLS+首字节全程（热连接两枪取中位数）；「节点延迟」＝到节点服务器 TCP 敲门": "站點耗時＝經本端口 DNS+TLS+首位元組全程（熱連接兩槍取中位數）；「節點延遲」＝到節點伺服器 TCP 敲門",
+  "点右上「启动」后，会用上面这个订阅建池；全局/规则按「分流模式」走，端口固定在 127.0.0.1。":
+      "點右上「啟動」後，會用上面這個訂閱建池；全域/規則按「分流模式」走，端口固定在 127.0.0.1。",
+  "起来后这里列出全部节点，点一行即切过去；「节点延迟」是到节点服务器的 TCP 敲门，和路由器后台量级可比。":
+      "起來後這裡列出全部節點，點一行即切過去；「節點延遲」是到節點伺服器的 TCP 敲門，和路由器後台量級可比。",
+  "站点耗时在「站点连通性」里，每站热连接两枪取中位数；出口 IP 启动后自动显示，切节点会跟着刷新。":
+      "站點耗時在「站點連通性」裡，每站熱連接兩槍取中位數；出口 IP 啟動後自動顯示，切節點會跟著刷新。",
+  "站点耗时＝经本端口 DNS+TLS+首字节全程（热连接两枪取中位数）；「节点延迟」＝到节点服务器 TCP 敲门":
+      "站點耗時＝經本端口 DNS+TLS+首位元組全程（熱連接兩槍取中位數）；「節點延遲」＝到節點伺服器 TCP 敲門",
   "自定义站点（增删改 / 恢复默认九站）": "自訂站點（增刪改 / 恢復預設九站）",
   "旧结果": "舊結果",
   "端口已停止 · 不算站点不通": "端口已停止 · 不算站點不通",
   "站点名和地址都要填": "站點名和地址都要填",
   "地址要以 http:// 或 https:// 开头": "地址要以 http:// 或 https:// 開頭",
   "自定义站点": "自訂站點",
-  "默认是九个常用站点，可增删改后保存；卡片最高三行，窗口缩小时最低一行，多了卡内滚。": "預設是九個常用站點，可增刪改後儲存；卡片最高三行，視窗縮小時最低一行，多了卡內滾動。",
+  "默认是九个常用站点，可增删改后保存；卡片最高三行，窗口缩小时最低一行，多了卡内滚。":
+      "預設是九個常用站點，可增刪改後儲存；卡片最高三行，視窗縮小時最低一行，多了卡內滾動。",
   "站点名": "站點名",
   "地址": "地址",
   "删除这一站": "刪除這一站",
   "新增站点": "新增站點",
   "恢复默认九站": "恢復預設九站",
-  "节点延迟＝到节点服务器 TCP 敲门（单位 ms，不打站点，与路由器后台同量级）": "節點延遲＝到節點伺服器 TCP 敲門（單位 ms，不打站點，與路由器後台同量級）",
-  "还没有订阅：到「订阅」页添加（粘贴链接或填本地 YAML），这里只负责选哪个订阅跑": "還沒有訂閱：到「訂閱」頁新增（貼上連結或填本機 YAML），這裡只負責選哪個訂閱跑",
+  "节点延迟＝到节点服务器 TCP 敲门（单位 ms，不打站点，与路由器后台同量级）":
+      "節點延遲＝到節點伺服器 TCP 敲門（單位 ms，不打站點，與路由器後台同量級）",
+  "还没有订阅：到「订阅」页添加（粘贴链接或填本地 YAML），这里只负责选哪个订阅跑":
+      "還沒有訂閱：到「訂閱」頁新增（貼上連結或填本機 YAML），這裡只負責選哪個訂閱跑",
 
   "出站网卡": "出站網卡",
   "自动（系统路由）": "自動（系統路由）",
   "（未连接）": "（未連線）",
   "网卡列表已刷新": "網卡清單已重新整理",
   "出站网卡已设为自动（系统路由）": "出站網卡已設為自動（系統路由）",
-  "只影响「从哪块网卡出去」，不改分流规则、不影响 PAC / 系统代理；端口档案里另设的网卡优先于这里的默认。": "只影響「從哪塊網卡出去」，不改分流規則、不影響 PAC / 系統代理；連接埠檔案裡另設的網卡優先於這裡的預設。",
-  "只决定这个端口从哪块网卡出去，不改分流规则；选中的网卡启动时不在线会回落成自动，日志里会记一行。": "只決定這個連接埠從哪塊網卡出去，不改分流規則；選中的網卡啟動時不在線會回落成自動，日誌裡會記一行。",
+  "只影响「从哪块网卡出去」，不改分流规则、不影响 PAC / 系统代理；端口档案里另设的网卡优先于这里的默认。":
+      "只影響「從哪塊網卡出去」，不改分流規則、不影響 PAC / 系統代理；連接埠檔案裡另設的網卡優先於這裡的預設。",
+  "只决定这个端口从哪块网卡出去，不改分流规则；选中的网卡启动时不在线会回落成自动，日志里会记一行。":
+      "只決定這個連接埠從哪塊網卡出去，不改分流規則；選中的網卡啟動時不在線會回落成自動，日誌裡會記一行。",
   "编辑订阅": "編輯訂閱",
   "订阅名不能为空": "訂閱名不能為空",
   "订阅地址不能为空": "訂閱位址不能為空",
   "保存中…": "儲存中…",
-  "地址换了会按新地址重下一次；端口档案和单端口里绑的是这条订阅本身，不会丢。": "位址換了會按新位址重新下載一次；連接埠檔案和單埠裡綁的是這條訂閱本身，不會丟。",
+  "地址换了会按新地址重下一次；端口档案和单端口里绑的是这条订阅本身，不会丢。":
+      "位址換了會按新位址重新下載一次；連接埠檔案和單埠裡綁的是這條訂閱本身，不會丟。",
   "正在保存并重新下载…": "正在儲存並重新下載…",
   "跑订阅原规则，出口不固定": "跑訂閱原規則，出口不固定",
   "只走本口地区节点，出口固定可预测": "只走本口地區節點，出口固定可預測",
@@ -1464,10 +1597,12 @@ const Map<String, String> kL10nHant = {
   "后缀含子域；精确只同名；关键词含即中。自上而下取先命中。": "後綴含子域；精確只同名；關鍵詞含即中。自上而下取先命中。",
   "从运行中的应用里挑，自动生成规则": "從運行中的應用裡挑，自動生成規則",
   "PAC 看不到进程：不开 TUN 时，请在软件里填目标端口。": "PAC 看不到進程：不開 TUN 時，請在軟件裡填目標端口。",
-  "PAC 只有域名信息，没有进程。按进程分流：软件里填端口，或开 TUN。": "PAC 只有域名信息，沒有進程。按進程分流：軟件裡填端口，或開 TUN。",
+  "PAC 只有域名信息，没有进程。按进程分流：软件里填端口，或开 TUN。":
+      "PAC 只有域名信息，沒有進程。按進程分流：軟件裡填端口，或開 TUN。",
   "只监听 127.0.0.1；整站分流用 /pac/all.pac。": "只監聽 127.0.0.1；整站分流用 /pac/all.pac。",
   "内置内核随包分发，自动定位": "內置內核隨包分發，自動定位",
-  "系统代理 / TUN 同一时刻只给一个实例；端口只监听 127.0.0.1。": "系統代理 / TUN 同一時刻只給一個實例；端口只監聽 127.0.0.1。",
+  "系统代理 / TUN 同一时刻只给一个实例；端口只监听 127.0.0.1。":
+      "系統代理 / TUN 同一時刻只給一個實例；端口只監聽 127.0.0.1。",
   "只修注册表与旧快捷方式，不动程序目录、订阅与配置。": "只修註冊表與舊快捷方式，不動程序目錄、訂閱與配置。",
   "服务模式＝整个应用提权，不装常驻服务": "服務模式＝整個應用提權，不裝常駐服務",
   "用户模式＝当前用户权限；TUN 需管理员": "用戶模式＝當前用戶權限；TUN 需管理員",
@@ -1529,7 +1664,15 @@ const Map<String, String> kL10nHant = {
   "站点耗时见站点卡；出口 IP 自动出": "站點耗時見站點卡；出口 IP 自動出",
   "在软件里填 127.0.0.1:{0}": "在軟體裡填 127.0.0.1:{0}",
   "敲门延迟 ms": "敲門延遲 ms",
+  "展开第一个端口卡片": "展開第一個端口卡片",
+  "隐藏第一个端口卡片": "隱藏第一個端口卡片",
+  "打开": "打開",
+  "展开": "展開",
+  "隐藏": "隱藏",
+  "点一下展开第一个端口卡片": "點一下展開第一個端口卡片",
+  "站点连通性用哪个端口测": "站點連通性用哪個端口測",
 };
+
 /// 简中模板（带 {0} 占位）→ 英文
 const Map<String, String> kL10nEnTpl = {
   "正在下载：{0} / {1} MB": "Downloading: {0} / {1} MB",
@@ -1544,7 +1687,8 @@ const Map<String, String> kL10nEnTpl = {
   "自动中 · {0}": "Auto · {0}",
   "批量重测 {0}/{1}": "Retesting {0}/{1}",
   "{0} 秒后检测（{1}）": "Next in {0}s ({1})",
-  "{0} · {1} 条规则 / {2} 组": "{0} · {1} rules / {2} groups",  "{0} 条订阅现在没有可用节点，原因见各自那一行": "{0} subscription(s) currently have no usable node — see the reason on each row",
+  "{0} · {1} 条规则 / {2} 组": "{0} · {1} rules / {2} groups",
+  "{0} 条订阅现在没有可用节点，原因见各自那一行": "{0} subscription(s) currently have no usable node — see the reason on each row",
   " · 来自 {0}": " · from {0}",
   "{0} · {1}（未运行）": "{0} · {1} (not running)",
   "{0} · 测速": "{0} · Speed test",
@@ -1563,7 +1707,8 @@ const Map<String, String> kL10nEnTpl = {
   "{0} 个实例": "{0} instances",
   "{0} 条": "{0}",
   "{0} 自动切换：{1}": "{0} auto-switched: {1}",
-  "{0}；已在运行的端口需要重启才会用上新内核": "{0}; running ports must be restarted to use the new core",
+  "{0}；已在运行的端口需要重启才会用上新内核":
+      "{0}; running ports must be restarted to use the new core",
   "{0}：重新试一次": "{0}: try again",
   "{0}（内核已就绪）": "{0} (core ready)",
   "{0}/{1} 端口在跑": "{0}/{1} ports running",
@@ -1592,8 +1737,10 @@ const Map<String, String> kL10nEnTpl = {
   "构建 {0}": "Built {0}",
   "还剩 {0} 天": "{0} days left",
   "会先被第 {0} 条（{1}）命中": "Rule #{0} ({1}) matches first",
-  "检测到 {0} 正在运行，TUN 可能起不来；已按你的选择继续": "{0} is running, so TUN may fail to start — continuing as you chose",
-  "接管没生效：系统设置已被{0}改回去": "Takeover is not in effect: system settings were reverted by {0}",
+  "检测到 {0} 正在运行，TUN 可能起不来；已按你的选择继续":
+      "{0} is running, so TUN may fail to start — continuing as you chose",
+  "接管没生效：系统设置已被{0}改回去":
+      "Takeover is not in effect: system settings were reverted by {0}",
   "节点池已重建：{0} 个节点": "Node pool rebuilt: {0} nodes",
   "经 127.0.0.1:{0} · {1}{2}": "via 127.0.0.1:{0} · {1}{2}",
   "局域网共享：本机IP:{0} · 需账号 {1}": "LAN sharing: {0} · needs account {1}",
@@ -1621,10 +1768,12 @@ const Map<String, String> kL10nEnTpl = {
   "已保存 {0} 条软件规则": "Saved {0} app rules",
   "已保存 {0} 条网站规则（重复项已合并）": "Saved {0} site rules (duplicates merged)",
   "已保存：PAC {0}": "Saved: PAC {0}",
-  "已保存：PAC {0} · 地区池 {1}s / {2}ms / {3}s": "Saved: PAC {0} · region pool {1}s / {2}ms / {3}s",
+  "已保存：PAC {0} · 地区池 {1}s / {2}ms / {3}s":
+      "Saved: PAC {0} · region pool {1}s / {2}ms / {3}s",
   "已测 {0}": "Tested {0}",
   "已导出到 {0}": "Exported to {0}",
-  "已导出脱敏版（不含订阅链接）到 {0}": "Exported a redacted copy (no subscription links) to {0}",
+  "已导出脱敏版（不含订阅链接）到 {0}":
+      "Exported a redacted copy (no subscription links) to {0}",
   "已复制 {0}": "Copied {0}",
   "已复制 127.0.0.1:{0}": "Copied 127.0.0.1:{0}",
   "已复制 PAC 地址：{0}": "Copied PAC URL: {0}",
@@ -1644,11 +1793,13 @@ const Map<String, String> kL10nEnTpl = {
   "阈值与间隔留 0 时用设置页里的全局值：健康检查 {0}s / 阈值 {1}ms / 冷却 {2}s": "Leave 0 to use the global values from Settings: health check {0}s / threshold {1}ms / cooldown {2}s",
   "在软件里把代理填 127.0.0.1:{0}（PAC 不生效；TUN 下可用 PROCESS-NAME）": "Point the app's proxy field at 127.0.0.1:{0} (PAC cannot see processes; PROCESS-NAME works only under TUN)",
   "注册表：{0}": "Registry: {0}",
-  "自动 · {0}（{1}，内核挑延迟最低）": "Auto · {0} ({1}, the core picks the lowest latency)",
+  "自动 · {0}（{1}，内核挑延迟最低）":
+      "Auto · {0} ({1}, the core picks the lowest latency)",
   "自检失败：{0}": "Self-test failed: {0}",
   "DNS 解析器 {0}（{1}）{2}": "DNS resolver {0} ({1}){2}",
   "IPv6 已设为「{0}」，重启实例后生效": "IPv6 set to \"{0}\" — restart instances to apply",
-  "PAC 里还有已停的端口：{0}，浏览器会连不上": "PAC still lists stopped ports: {0} — the browser will fail to load",
+  "PAC 里还有已停的端口：{0}，浏览器会连不上":
+      "PAC still lists stopped ports: {0} — the browser will fail to load",
   "PAC 运行中 · {0}": "PAC running · {0}",
   "端口全停，接管已停用；但恢复原系统设置失败：{0}": "Every port stopped and takeover is off, but restoring the previous system settings failed: {0}",
   "规则指向的端口已停：{0}。这些域名现在被拒绝、不会直连；启动对应端口即恢复": "Ports targeted by rules are stopped: {0}. Those domains are now rejected instead of going direct — start that port to restore them",
@@ -1665,8 +1816,10 @@ const Map<String, String> kL10nEnTpl = {
   "当前版本：{0}": "Current version: {0}",
   "最新版本：{0}": "Latest version: {0}",
   "检查失败：{0}": "Check failed: {0}",
-  "{0}ms（经本端口实测，与端口档案一致）": "{0}ms (measured through this port, matches the port profile)",
-  "兼容口 {0} · 已置顶，不可移动也不可删除": "Compat port {0} · pinned to the top; it cannot be moved or deleted",
+  "{0}ms（经本端口实测，与端口档案一致）":
+      "{0}ms (measured through this port, matches the port profile)",
+  "兼容口 {0} · 已置顶，不可移动也不可删除":
+      "Compat port {0} · pinned to the top; it cannot be moved or deleted",
   "{0} → 拖到这里换位置": "{0} → drop here to reorder",
   "每 {0} 分钟自动测一次节点延迟": "Test node latency every {0} min",
   "内存 {0}": "Memory {0}",
@@ -1681,20 +1834,28 @@ const Map<String, String> kL10nEnTpl = {
   "托盘：图标悬停显示上下行速率，右键菜单可「启动这个端口 / 停止这个端口 / 显示窗口 / 退出」，单击或双击图标同样能把窗口叫回来。\n全局快捷键：Ctrl+Alt+S 启动这个端口（{0}）、Ctrl+Alt+X 停止这个端口（{1}）、{2} 显示窗口（{3}）。\n{4}Mica / Acrylic 材质：需要 Win11 DWM 接口，本轮先保留现成自绘标题栏，后续单独接入，不迁移整套 fluent_ui。": "Tray: hover the icon to see up/down rates; the right-click menu has Start this port / Stop this port / Show window / Quit, and a single or double click brings the window back.\nGlobal hotkeys: Ctrl+Alt+S start this port ({0}), Ctrl+Alt+X stop this port ({1}), {2} show window ({3}).\n{4}Mica / Acrylic needs the Win11 DWM API; this build keeps the custom title bar for now and will wire it up separately instead of migrating to fluent_ui.",
   "「{0}」已保存": "Saved “{0}”",
   "跟随全局（{0}）": "Follow global ({0})",
-  "出站网卡已设为「{0}」，重启端口后生效": "Outbound interface set to “{0}”, takes effect after the port restarts",
+  "出站网卡已设为「{0}」，重启端口后生效":
+      "Outbound interface set to “{0}”, takes effect after the port restarts",
   "已重测 {0} 个节点": "Re-tested {0} nodes",
-  "留 0 用全局值（{0}s / {1}ms / {2}s）": "0 = use the global value ({0}s / {1}ms / {2}s)",
-  "规则指向的端口已停：{0}，这些域名被拒绝": "Ports behind {0} rule(s) are stopped; those domains are rejected",
-  "选的「{0}」出口却在 {2}：点重测或换节点": "Selected 「{0}」 but the exit shows {2}: re-test or switch node",
-  "有 {0} 条规则的目标端口没在运行，PAC 已临时跳过": "Target ports of {0} rule(s) are down; PAC skips them for now",
-  "在软件里填 127.0.0.1:{0}（TUN 下才认进程）": "Set 127.0.0.1:{0} in that app (process rules need TUN)",
+  "留 0 用全局值（{0}s / {1}ms / {2}s）":
+      "0 = use the global value ({0}s / {1}ms / {2}s)",
+  "规则指向的端口已停：{0}，这些域名被拒绝":
+      "Ports behind {0} rule(s) are stopped; those domains are rejected",
+  "选的「{0}」出口却在 {2}：点重测或换节点":
+      "Selected 「{0}」 but the exit shows {2}: re-test or switch node",
+  "有 {0} 条规则的目标端口没在运行，PAC 已临时跳过":
+      "Target ports of {0} rule(s) are down; PAC skips them for now",
+  "在软件里填 127.0.0.1:{0}（TUN 下才认进程）":
+      "Set 127.0.0.1:{0} in that app (process rules need TUN)",
   "① `-v` 出版本号；② `-t` 能加载当前 config.yaml；③ 必须有 external-controller。\n任一步失败不替换，旧内核备份成 bin\\{0}。": "① `-v` prints a version; ② `-t` loads the current config.yaml; ③ external-controller must exist.\nAny step failing keeps the old kernel; the previous one is backed up as bin\\{0}.",
   "托盘：悬停看速率，右键管启停；Ctrl+Alt+S 启动（{0}）、Ctrl+Alt+X 停止（{1}）、{2} 显示窗口（{3}）。{4}": "Tray: hover for rates, right-click to start/stop; Ctrl+Alt+S start ({0}), Ctrl+Alt+X stop ({1}), {2} show window ({3}). {4}",
   "托盘：悬停看速率，右键管启停；Ctrl+Alt+S 启动这个端口（{0}）、Ctrl+Alt+X 停止这个端口（{1}）、{2} 显示窗口（{3}）。{4}": "Tray: hover for rates, right-click to start/stop; Ctrl+Alt+S start this port ({0}), Ctrl+Alt+X stop this port ({1}), {2} show window ({3}). {4}",
-  "接管已停，恢复原设置失败：{0}": "Takeover stopped; restoring the old settings failed: {0}",
+  "接管已停，恢复原设置失败：{0}":
+      "Takeover stopped; restoring the old settings failed: {0}",
   "{0} 未运行，域名被拒": "{0} not running; those domains are rejected",
   "正在按「{1}」重测": "Re-testing with 「{1}」",
-  "选「{0}」却在 {2}，重测或换节点": "Picked 「{0}」 but exit is {2} — re-test or switch node",
+  "选「{0}」却在 {2}，重测或换节点":
+      "Picked 「{0}」 but exit is {2} — re-test or switch node",
   "{0}/{1} 节点 · 测 {2}/{1}": "{0}/{1} nodes · {2}/{1} tested",
   "接管被{0}改回": "Takeover reverted by {0}",
   "{0}ms（本端口实测）": "{0}ms (measured via this port)",
@@ -1708,17 +1869,20 @@ const Map<String, String> kL10nEnTpl = {
   "{0} · {1}s · 端口 {2}": "{0} · {1}s · port {2}",
   "{0}/{1} · 测 {2}": "{0}/{1} · {2} tested",
   "在软件里填 127.0.0.1:{0}": "Enter 127.0.0.1:{0} in that app",
-  "第一个端口已换到兼容口 {0}，新增端口从 {1} 往后排": "First port moved to compat port {0}; new ports start from {1}",
+  "第一个端口已换到兼容口 {0}，新增端口从 {1} 往后排":
+      "First port moved to compat port {0}; new ports start from {1}",
 };
 
 /// 简中模板（带 {0} 占位）→ 繁中
 const Map<String, String> kL10nHantTpl = {
-  "已保存：PAC {0} · 地区池 {1}s / {2}ms / {3}s": "已保存：PAC {0} · 地區池 {1}s / {2}ms / {3}s",
+  "已保存：PAC {0} · 地区池 {1}s / {2}ms / {3}s":
+      "已保存：PAC {0} · 地區池 {1}s / {2}ms / {3}s",
   "正在下载：{0} / {1} MB": "正在下載：{0} / {1} MB",
   "正在下载：{0} MB": "正在下載：{0} MB",
   "下载失败：{0}": "下載失敗：{0}",
   "启动安装包失败：{0}": "啟動安裝包失敗：{0}",
-  "有新版本 {0}：可以直接下载到本地，装完覆盖安装即可（配置与订阅沿用）。": "有新版本 {0}：可直接下載到本機，裝完覆蓋安裝即可（設定與訂閱沿用）。",
+  "有新版本 {0}：可以直接下载到本地，装完覆盖安装即可（配置与订阅沿用）。":
+      "有新版本 {0}：可直接下載到本機，裝完覆蓋安裝即可（設定與訂閱沿用）。",
   "有新版本 {0}：这个发版没有可下载的安装包，只能去发版页。": "有新版本 {0}：這個發版沒有可下載的安裝包，只能去發版頁。",
   "系统强调色 {0}": "系統強調色 {0}",
   "原规则 · 出口不固定{0}": "原規則 · 出口不固定{0}",
@@ -1726,7 +1890,8 @@ const Map<String, String> kL10nHantTpl = {
   "自动中 · {0}": "自動中 · {0}",
   "批量重测 {0}/{1}": "批次重測 {0}/{1}",
   "{0} 秒后检测（{1}）": "{0} 秒後檢測（{1}）",
-  "{0} · {1} 条规则 / {2} 组": "{0} · {1} 條規則 / {2} 組",  "{0} 条订阅现在没有可用节点，原因见各自那一行": "{0} 條訂閱現在沒有可用節點，原因見各自那一行",
+  "{0} · {1} 条规则 / {2} 组": "{0} · {1} 條規則 / {2} 組",
+  "{0} 条订阅现在没有可用节点，原因见各自那一行": "{0} 條訂閱現在沒有可用節點，原因見各自那一行",
   " · 来自 {0}": " · 來自 {0}",
   "{0} · {1}（未运行）": "{0} · {1}（未運行）",
   "{0} · 测速": "{0} · 測速",
@@ -1780,7 +1945,8 @@ const Map<String, String> kL10nHantTpl = {
   "托盘：图标悬停显示上下行速率，右键菜单可「启动全部 / 停止全部 / 显示窗口 / 退出」，单击或双击图标同样能把窗口叫回来。\n全局快捷键：Ctrl+Alt+S 启动全部（{0}）、Ctrl+Alt+X 停止全部（{1}）、{2} 显示窗口（{3}）。\n{4}Mica / Acrylic 材质：需要 Win11 DWM 接口，本轮先保留现成自绘标题栏，后续单独接入，不迁移整套 fluent_ui。": "托盤：圖標懸停顯示上下行速率，右鍵菜單可「啟動全部 / 停止全部 / 顯示窗口 / 退出」，單擊或雙擊圖標同樣能把窗口叫回來。\n全局快捷鍵：Ctrl+Alt+S 啟動全部（{0}）、Ctrl+Alt+X 停止全部（{1}）、{2} 顯示窗口（{3}）。\n{4}Mica / Acrylic 材質：需要 Win11 DWM 接口，本輪先保留現成自繪標題欄，后續單獨接入，不遷移整套 fluent_ui。",
   "下载 {0} / {1}s": "下載 {0} / {1}s",
   "下载 {0} / 用时 {1}s，走 127.0.0.1:{2}": "下載 {0} / 用時 {1}s，走 127.0.0.1:{2}",
-  "选中的是「{0}」（{1}），出口却在 {2}：点重测，或换一个该地区的节点": "選中的是「{0}」（{1}），出口卻在 {2}：點重測，或換一個該地區的節點",
+  "选中的是「{0}」（{1}），出口却在 {2}：点重测，或换一个该地区的节点":
+      "選中的是「{0}」（{1}），出口卻在 {2}：點重測，或換一個該地區的節點",
   "已{0} TUN，重启实例后生效": "已{0} TUN，重啟實例后生效",
   "已保存 {0} 条软件规则": "已保存 {0} 條軟件規則",
   "已保存 {0} 条网站规则（重复项已合并）": "已保存 {0} 條網站規則（重復項已合并）",
@@ -1800,11 +1966,14 @@ const Map<String, String> kL10nHantTpl = {
   "已下载 {0} · {1}s": "已下載 {0} · {1}s",
   "已选 {0} 个": "已選 {0} 個",
   "优先顺序（{0}）": "優先順序（{0}）",
-  "有 {0} 条规则的目标端口没在运行：PAC 里已临时跳过，命中这些域名会走默认走向。启动对应端口后自动恢复，不用改规则。": "有 {0} 條規則的目標端口沒在運行：PAC 里已臨時跳過，命中這些域名會走默認走向。啟動對應端口后自動恢復，不用改規則。",
+  "有 {0} 条规则的目标端口没在运行：PAC 里已临时跳过，命中这些域名会走默认走向。启动对应端口后自动恢复，不用改规则。":
+      "有 {0} 條規則的目標端口沒在運行：PAC 里已臨時跳過，命中這些域名會走默認走向。啟動對應端口后自動恢復，不用改規則。",
   "有 {0} 条与上面的规则完全重复，保存后只保留第一条。": "有 {0} 條與上面的規則完全重復，保存后只保留第一條。",
   "与第 {0} 条完全重复，保存后只留上面那条": "與第 {0} 條完全重復，保存后只留上面那條",
-  "阈值与间隔留 0 时用设置页里的全局值：健康检查 {0}s / 阈值 {1}ms / 冷却 {2}s": "閾值與間隔留 0 時用設置頁里的全局值：健康檢查 {0}s / 閾值 {1}ms / 冷卻 {2}s",
-  "在软件里把代理填 127.0.0.1:{0}（PAC 不生效；TUN 下可用 PROCESS-NAME）": "在軟件里把代理填 127.0.0.1:{0}（PAC 不生效；TUN 下可用 PROCESS-NAME）",
+  "阈值与间隔留 0 时用设置页里的全局值：健康检查 {0}s / 阈值 {1}ms / 冷却 {2}s":
+      "閾值與間隔留 0 時用設置頁里的全局值：健康檢查 {0}s / 閾值 {1}ms / 冷卻 {2}s",
+  "在软件里把代理填 127.0.0.1:{0}（PAC 不生效；TUN 下可用 PROCESS-NAME）":
+      "在軟件里把代理填 127.0.0.1:{0}（PAC 不生效；TUN 下可用 PROCESS-NAME）",
   "注册表：{0}": "注冊表：{0}",
   "自动 · {0}（{1}，内核挑延迟最低）": "自動 · {0}（{1}，內核挑延遲最低）",
   "自检失败：{0}": "自檢失敗：{0}",
@@ -1812,13 +1981,17 @@ const Map<String, String> kL10nHantTpl = {
   "PAC 里还有已停的端口：{0}，浏览器会连不上": "PAC 里還有已停的端口：{0}，瀏覽器會連不上",
   "PAC 运行中 · {0}": "PAC 運行中 · {0}",
   "端口全停，接管已停用；但恢复原系统设置失败：{0}": "端口全停，接管已停用；但恢復原系統設置失敗：{0}",
-  "规则指向的端口已停：{0}。这些域名现在被拒绝、不会直连；启动对应端口即恢复": "規則指向的端口已停：{0}。這些域名現在被拒絕、不會直連；啟動對應端口即恢復",
+  "规则指向的端口已停：{0}。这些域名现在被拒绝、不会直连；启动对应端口即恢复":
+      "規則指向的端口已停：{0}。這些域名現在被拒絕、不會直連；啟動對應端口即恢復",
   "已自动解锁：原节点「{0}」连续 {1} 次不通，正在换同地区节点": "已自動解鎖：原節點「{0}」連續 {1} 次不通，正在換同地區節點",
   "已自动解锁：原节点「{0}」连续 {1} 次不通，现在用「{2}」": "已自動解鎖：原節點「{0}」連續 {1} 次不通，現在用「{2}」",
   "单端口默认端口已从 {0} 换成 {1}：{0} 是 Clash / FlClash 的公共默认口，容易撞车；你之前没改过默认，所以跟着换（自己改过的端口不会被换）": "單端口默認端口已從 {0} 換成 {1}：{0} 是 Clash / FlClash 的公共默認口，容易撞車；你之前沒改過默認，所以跟著換（自己改過的端口不會被換）",
-  "PAC 端口 {0} 已被占用，已改用 {1}（接管 / PAC 地址跟着变）": "PAC 端口 {0} 已被占用，已改用 {1}（接管 / PAC 地址跟著變）",
-  "端口 {0} 已被其它程序占用（也可能是你自己上一轮留下的内核），建议改用 {1}": "端口 {0} 已被其它程序占用（也可能是你自己上一輪留下的內核），建議改用 {1}",
-  "控制端口 {0} 已被其它程序占用（也可能是你自己上一轮留下的内核），建议改用 {1}": "控制端口 {0} 已被其它程序占用（也可能是你自己上一輪留下的內核），建議改用 {1}",
+  "PAC 端口 {0} 已被占用，已改用 {1}（接管 / PAC 地址跟着变）":
+      "PAC 端口 {0} 已被占用，已改用 {1}（接管 / PAC 地址跟著變）",
+  "端口 {0} 已被其它程序占用（也可能是你自己上一轮留下的内核），建议改用 {1}":
+      "端口 {0} 已被其它程序占用（也可能是你自己上一輪留下的內核），建議改用 {1}",
+  "控制端口 {0} 已被其它程序占用（也可能是你自己上一轮留下的内核），建议改用 {1}":
+      "控制端口 {0} 已被其它程序占用（也可能是你自己上一輪留下的內核），建議改用 {1}",
   "{0} 条域名规则": "{0} 條域名規則",
   "{0}（已停）": "{0}（已停）",
   "全部其余流量 → 127.0.0.1:{0}{1}": "全部其餘流量 → 127.0.0.1:{0}{1}",
@@ -1838,7 +2011,8 @@ const Map<String, String> kL10nHantTpl = {
   "旧结果来自端口 {0}": "舊結果來自端口 {0}",
   "冷启 {0} ms": "冷啟 {0} ms",
   "已删除「{0}」，重启后不会再出现": "已刪除「{0}」，重啟後不會再出現",
-  "已删除「{0}」，重启后不会再出现；{1} 仍绑着这个地址，要换订阅去端口档案": "已刪除「{0}」，重啟後不會再出現；{1} 仍綁著這個地址，要換訂閱請到端口檔案",
+  "已删除「{0}」，重启后不会再出现；{1} 仍绑着这个地址，要换订阅去端口档案":
+      "已刪除「{0}」，重啟後不會再出現；{1} 仍綁著這個地址，要換訂閱請到端口檔案",
   "托盘：图标悬停显示上下行速率，右键菜单可「启动这个端口 / 停止这个端口 / 显示窗口 / 退出」，单击或双击图标同样能把窗口叫回来。\n全局快捷键：Ctrl+Alt+S 启动这个端口（{0}）、Ctrl+Alt+X 停止这个端口（{1}）、{2} 显示窗口（{3}）。\n{4}Mica / Acrylic 材质：需要 Win11 DWM 接口，本轮先保留现成自绘标题栏，后续单独接入，不迁移整套 fluent_ui。": "托盤：圖示懸停顯示上下行速率，右鍵選單可「啟動這個端口 / 停止這個端口 / 顯示視窗 / 退出」，單擊或雙擊圖示同樣能把視窗叫回來。\n全域快捷鍵：Ctrl+Alt+S 啟動這個端口（{0}）、Ctrl+Alt+X 停止這個端口（{1}）、{2} 顯示視窗（{3}）。\n{4}Mica / Acrylic 材質：需要 Win11 DWM 介面，本輪先保留現成自繪標題欄，後續單獨接入，不遷移整套 fluent_ui。",
   "「{0}」已保存": "「{0}」已儲存",
   "跟随全局（{0}）": "跟隨全域（{0}）",
@@ -1851,7 +2025,8 @@ const Map<String, String> kL10nHantTpl = {
   "有 {0} 条规则的目标端口没在运行，PAC 已临时跳过": "有 {0} 條規則的目標端口沒在運行，PAC 已臨時跳過",
   "在软件里填 127.0.0.1:{0}（TUN 下才认进程）": "在軟件裡填 127.0.0.1:{0}（TUN 下才認進程）",
   "① `-v` 出版本号；② `-t` 能加载当前 config.yaml；③ 必须有 external-controller。\n任一步失败不替换，旧内核备份成 bin\\{0}。": "① `-v` 出版本號；② `-t` 能加載當前 config.yaml；③ 必須有 external-controller。\n任一步失敗不替換，舊內核備份成 bin\\{0}。",
-  "托盘：悬停看速率，右键管启停；Ctrl+Alt+S 启动（{0}）、Ctrl+Alt+X 停止（{1}）、{2} 显示窗口（{3}）。{4}": "托盤：懸停看速率，右鍵管啟停；Ctrl+Alt+S 啟動（{0}）、Ctrl+Alt+X 停止（{1}）、{2} 顯示視窗（{3}）。{4}",
+  "托盘：悬停看速率，右键管启停；Ctrl+Alt+S 启动（{0}）、Ctrl+Alt+X 停止（{1}）、{2} 显示窗口（{3}）。{4}":
+      "托盤：懸停看速率，右鍵管啟停；Ctrl+Alt+S 啟動（{0}）、Ctrl+Alt+X 停止（{1}）、{2} 顯示視窗（{3}）。{4}",
   "托盘：悬停看速率，右键管启停；Ctrl+Alt+S 启动这个端口（{0}）、Ctrl+Alt+X 停止这个端口（{1}）、{2} 显示窗口（{3}）。{4}": "托盤：懸停看速率，右鍵管啟停；Ctrl+Alt+S 啟動這個端口（{0}）、Ctrl+Alt+X 停止這個端口（{1}）、{2} 顯示視窗（{3}）。{4}",
   "接管已停，恢复原设置失败：{0}": "接管已停，恢復原設置失敗：{0}",
   "{0} 未运行，域名被拒": "{0} 未運行，域名被拒",
@@ -1872,4 +2047,3 @@ const Map<String, String> kL10nHantTpl = {
   "在软件里填 127.0.0.1:{0}": "在軟體裡填 127.0.0.1:{0}",
   "第一个端口已换到兼容口 {0}，新增端口从 {1} 往后排": "第一個連接埠已換到相容口 {0}，新增埠從 {1} 往後排",
 };
-

@@ -106,7 +106,8 @@ class _SettingsPageState extends State<_SettingsPage> {
           width: 620,
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxHeight: 420),
-            child: SingleChildScrollView(
+            child: MphWheelScroll(
+              step: 40,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -346,9 +347,8 @@ if ($d.ShowDialog() -eq 'OK') { Write-Output $d.FileName }
       if (i > 0) map[part.substring(0, i)] = part.substring(i + 1);
     }
     final waiting = _hotkeyInfo == null;
-    String mark(String key) => map[key] == 'ok'
-        ? L.s('可用')
-        : (waiting ? L.s('检查中') : L.s('未注册'));
+    String mark(String key) =>
+        map[key] == 'ok' ? L.s('可用') : (waiting ? L.s('检查中') : L.s('未注册'));
     final combo = map['combo'] ?? 'Ctrl+Alt+M';
     final note = map['note'] ?? '';
     final single = state.singleMode;
@@ -358,16 +358,13 @@ if ($d.ShowDialog() -eq 'OK') { Write-Output $d.FileName }
     const tplSingle =
         '托盘：悬停看速率，右键管启停；Ctrl+Alt+S 启动这个端口（{0}）、Ctrl+Alt+X 停止这个端口（{1}）、{2} 显示窗口（{3}）。{4}';
     return Text(
-      L.f(
-        single ? tplSingle : tplMulti,
-        [
-          mark('start'),
-          mark('stop'),
-          combo,
-          mark('show'),
-          note.isEmpty ? '' : '$note。\n',
-        ],
-      ),
+      L.f(single ? tplSingle : tplMulti, [
+        mark('start'),
+        mark('stop'),
+        combo,
+        mark('show'),
+        note.isEmpty ? '' : '$note。\n',
+      ]),
       style: TextStyle(
         color: kTextFaint,
         fontSize: MphTextSize.micro,
@@ -563,7 +560,10 @@ if ($d.ShowDialog() -eq 'OK') { Write-Output $d.FileName }
           storageKey: 'settings.kernelCompat',
           title: L.s('更新内核前校验什么 / 兼容策略'),
           child: Text(
-            L.f('① `-v` 出版本号；② `-t` 能加载当前 config.yaml；③ 必须有 external-controller。\n任一步失败不替换，旧内核备份成 bin\\{0}。', [KernelUpdate.backupName]),
+            L.f(
+              '① `-v` 出版本号；② `-t` 能加载当前 config.yaml；③ 必须有 external-controller。\n任一步失败不替换，旧内核备份成 bin\\{0}。',
+              [KernelUpdate.backupName],
+            ),
             style: TextStyle(
               color: kTextFaint,
               fontSize: MphTextSize.micro,
@@ -804,8 +804,7 @@ if ($d.ShowDialog() -eq 'OK') { Write-Output $d.FileName }
         ),
         _SwitchRow(
           label: L.s('虚拟网卡（TUN）'),
-          hint:
-              L.s('开 TUN 需管理员；与其它客户端互斥，只一个生效'),
+          hint: L.s('开 TUN 需管理员；与其它客户端互斥，只一个生效'),
           value: state.store.tunMode,
           onChanged: (value) async {
             if (value) {
@@ -821,7 +820,10 @@ if ($d.ShowDialog() -eq 'OK') { Write-Output $d.FileName }
             }
             await state.saveNetOptions(tun: value);
             if (context.mounted)
-              toast(context, L.f('已{0} TUN，重启实例后生效', [value ? L.s('开启') : L.s('关闭')]));
+              toast(
+                context,
+                L.f('已{0} TUN，重启实例后生效', [value ? L.s('开启') : L.s('关闭')]),
+              );
           },
         ),
         _SwitchRow(
@@ -968,7 +970,9 @@ if ($d.ShowDialog() -eq 'OK') { Write-Output $d.FileName }
                   if (context.mounted) {
                     toast(
                       context,
-                      minutes == 0 ? L.s('已关闭节点自动刷新') : L.f('每 {0} 分钟刷新一次节点池', [minutes]),
+                      minutes == 0
+                          ? L.s('已关闭节点自动刷新')
+                          : L.f('每 {0} 分钟刷新一次节点池', [minutes]),
                     );
                   }
                 },
@@ -1019,7 +1023,8 @@ if ($d.ShowDialog() -eq 'OK') { Write-Output $d.FileName }
           value: state.store.silentStart,
           onChanged: (value) async {
             await state.setSilentStart(value);
-            if (context.mounted) toast(context, value ? L.s('已开启静默启动') : L.s('已关闭静默启动'));
+            if (context.mounted)
+              toast(context, value ? L.s('已开启静默启动') : L.s('已关闭静默启动'));
           },
         ),
         Text(
@@ -1067,7 +1072,8 @@ if ($d.ShowDialog() -eq 'OK') { Write-Output $d.FileName }
               onTap: () async {
                 try {
                   final path = await state.exportConfig(redact: true);
-                  if (context.mounted) toast(context, L.f('已导出脱敏版（不含订阅链接）到 {0}', [path]));
+                  if (context.mounted)
+                    toast(context, L.f('已导出脱敏版（不含订阅链接）到 {0}', [path]));
                 } catch (err) {
                   if (context.mounted) {
                     toast(
@@ -1205,7 +1211,11 @@ if ($d.ShowDialog() -eq 'OK') { Write-Output $d.FileName }
       header: MphPageHead(
         title: L.t('设置', hant: '設定', en: 'Settings'),
         tag: _dirty
-            ? _Tag(text: L.s('有未保存的改动'), color: kWarn, icon: Icons.edit_note_rounded)
+            ? _Tag(
+                text: L.s('有未保存的改动'),
+                color: kWarn,
+                icon: Icons.edit_note_rounded,
+              )
             : _Tag(
                 text: L.s('已落盘'),
                 color: kGreen,
@@ -1539,11 +1549,3 @@ class _CheckRow extends StatelessWidget {
     );
   }
 }
-
-
-
-
-
-
-
-

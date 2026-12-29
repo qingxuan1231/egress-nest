@@ -16,7 +16,9 @@ class _RoutingPage extends StatelessWidget {
     final wide = mphContentWidth(context) >= 1080;
     // 空态不撑满：PAC 没有生效规则、软件规则一条都没有时，卡片按内容收紧，
     // 不让整列留一大片黑底（v0.4.20 实测第 3 条）。
-    final pacHas = state.store.routeRules.any((r) => r.enabled && !state.routeTargetDead(r));
+    final pacHas = state.store.routeRules.any(
+      (r) => r.enabled && !state.routeTargetDead(r),
+    );
     // 左列：网站规则按内容高（两条规则就两张卡高，不再撑成一大片空卡），
     // 剩下的列高给「规则模拟」；右列软件规则吃满列高、卡内滚。
     final rules = _SiteRulesCard(
@@ -93,7 +95,9 @@ class _RoutingPage extends StatelessWidget {
       header: MphPageHead(
         title: L.t('规则 / 分流', hant: '規則 / 分流', en: 'Rules / Routing'),
         tag: _Tag(
-          text: state.pacRunning ? L.f('PAC 运行中 · {0}', [state.pacPort]) : L.s('PAC 未运行'),
+          text: state.pacRunning
+              ? L.f('PAC 运行中 · {0}', [state.pacPort])
+              : L.s('PAC 未运行'),
           color: state.pacRunning ? kGreen : kRed,
           icon: state.pacRunning
               ? Icons.check_circle_outline_rounded
@@ -269,7 +273,10 @@ class _SiteRulesCardState extends State<_SiteRulesCard> {
           _ => domain == prevDomain || domain.endsWith('.$prevDomain'),
         };
         if (shadowed) {
-          result[i] = L.f('会先被第 {0} 条（{1}）命中', [j + 1, matchKindLabel(prev.match)]);
+          result[i] = L.f('会先被第 {0} 条（{1}）命中', [
+            j + 1,
+            matchKindLabel(prev.match),
+          ]);
           break;
         }
       }
@@ -422,8 +429,7 @@ class _SiteRulesCardState extends State<_SiteRulesCard> {
                 .length;
             if (deadCount == 0) return const SizedBox.shrink();
             return _WarnLine(
-              text:
-                  L.s(L.f('有 {0} 条规则的目标端口没在运行，PAC 已临时跳过', [deadCount])),
+              text: L.s(L.f('有 {0} 条规则的目标端口没在运行，PAC 已临时跳过', [deadCount])),
             );
           },
         ),
@@ -433,7 +439,8 @@ class _SiteRulesCardState extends State<_SiteRulesCard> {
             child: Scrollbar(
               thickness: 6,
               radius: const Radius.circular(3),
-              child: SingleChildScrollView(
+              child: MphWheelScroll(
+                step: 40,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: ruleRows,
@@ -713,10 +720,7 @@ class _SoftwareRulesCardState extends State<_SoftwareRulesCard> {
   /// 某一行换进程：第一个填进这一行，其余的按同一个目标端口追加
   Future<void> _pickForRow(int index) async {
     final current = _rules[index];
-    final picked = await showProcessPicker(
-      context,
-      initial: [current.process],
-    );
+    final picked = await showProcessPicker(context, initial: [current.process]);
     if (!mounted || picked == null || picked.isEmpty) return;
     final port = current.instanceId;
     setState(() {
@@ -760,8 +764,7 @@ class _SoftwareRulesCardState extends State<_SoftwareRulesCard> {
           kind: MphStateKind.empty,
           compact: true,
           title: L.s('还没有软件规则'),
-          message:
-              L.s('从运行中的应用里挑，自动生成规则'),
+          message: L.s('从运行中的应用里挑，自动生成规则'),
         )
       else
         for (var i = 0; i < _rules.length; i++) _softwareRow(i, instances),
@@ -778,10 +781,7 @@ class _SoftwareRulesCardState extends State<_SoftwareRulesCard> {
         icon: _dirty ? Icons.edit_note_rounded : Icons.apps_rounded,
       ),
       children: [
-        _WarnLine(
-          text:
-              L.s('PAC 看不到进程：不开 TUN 时，请在软件里填目标端口。'),
-        ),
+        _WarnLine(text: L.s('PAC 看不到进程：不开 TUN 时，请在软件里填目标端口。')),
         const SizedBox(height: MphSpace.s6),
         Wrap(
           spacing: MphSpace.sm,
@@ -825,7 +825,8 @@ class _SoftwareRulesCardState extends State<_SoftwareRulesCard> {
             child: Scrollbar(
               thickness: 6,
               radius: const Radius.circular(3),
-              child: SingleChildScrollView(
+              child: MphWheelScroll(
+                step: 40,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: rows,
@@ -1160,7 +1161,10 @@ class _PoolSettingsState extends State<_PoolSettings> {
               onTap: () async {
                 await state.refreshPool();
                 if (context.mounted) {
-                  toast(context, L.f('节点池已重建：{0} 个节点', [state.pool.nodes.length]));
+                  toast(
+                    context,
+                    L.f('节点池已重建：{0} 个节点', [state.pool.nodes.length]),
+                  );
                 }
               },
             ),
@@ -1187,7 +1191,8 @@ class _PoolSettingsState extends State<_PoolSettings> {
           child: Scrollbar(
             thickness: 5,
             radius: const Radius.circular(3),
-            child: SingleChildScrollView(
+            child: MphWheelScroll(
+              step: 40,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -1209,7 +1214,10 @@ class _PoolSettingsState extends State<_PoolSettings> {
                           title: '${i + 1}. ${profile.name}',
                           subtitle: error.isNotEmpty
                               ? error
-                              : L.f('{0} 个节点{1}', [nodes, dups > 0 ? ' · ' + L.s('去重丢') + ' $dups' : '']),
+                              : L.f('{0} 个节点{1}', [
+                                  nodes,
+                                  dups > 0 ? ' · ' + L.s('去重丢') + ' $dups' : '',
+                                ]),
                           trailing: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
@@ -1240,9 +1248,7 @@ class _PoolSettingsState extends State<_PoolSettings> {
           // 每条订阅的原因已经写在它自己那一行的副标题里了，这里只留一句汇总，
           // 不再把同样的话再红着重复一遍（用户投诉的「红字错误重复两行」）。
           _WarnLine(
-            text: L.f('{0} 条订阅现在没有可用节点，原因见各自那一行', [
-              state.pool.errors.length,
-            ]),
+            text: L.f('{0} 条订阅现在没有可用节点，原因见各自那一行', [state.pool.errors.length]),
           ),
         ],
       ],
@@ -1313,9 +1319,6 @@ class _LabeledFieldState extends State<_LabeledField> {
   }
 }
 
-
-
-
 /// 「PAC 当前生效」只读预览（用户 2026-12-27 要求「PAC 命中可查」，
 /// 同时把规则页左列下半部的空白换成真实数据，而不是一张撑空的卡）：
 /// 列出此刻 PAC 正文里真的会返回的 域名 → 端口，以及兜底指向哪一个端口。
@@ -1332,7 +1335,9 @@ class _PacPreviewCard extends StatelessWidget {
     String nameOf(int port) {
       for (final inst in state.store.instances) {
         if (inst.port == port) {
-          return state.runtimeOf(inst.id).running ? inst.name : L.f('{0}（已停）', [inst.name]);
+          return state.runtimeOf(inst.id).running
+              ? inst.name
+              : L.f('{0}（已停）', [inst.name]);
         }
       }
       if (port == state.store.singlePort) return L.s('单端口');
@@ -1366,19 +1371,13 @@ class _PacPreviewCard extends StatelessWidget {
       grow: routes.isNotEmpty,
       children: [
         if (routes.isEmpty)
-          MphEmptyRow(
-            icon: Icons.rule_rounded,
-            title: L.s('还没有生效的域名规则'),
-          )
+          MphEmptyRow(icon: Icons.rule_rounded, title: L.s('还没有生效的域名规则'))
         else
           Expanded(
             child: Scrollbar(
               thickness: 6,
               radius: const Radius.circular(3),
-              child: ListView(
-                padding: EdgeInsets.zero,
-                children: rows,
-              ),
+              child: ListView(padding: EdgeInsets.zero, children: rows),
             ),
           ),
         const SizedBox(height: MphSpace.s6),
@@ -1408,7 +1407,9 @@ class _PacPreviewCard extends StatelessWidget {
                       ? L.s('拒绝连接（没有在跑的端口，绝不直连）')
                       : L.f('全部其余流量 → 127.0.0.1:{0}{1}', [
                           '$fallback',
-                          nameOf(fallback).isEmpty ? '' : ' · ${nameOf(fallback)}',
+                          nameOf(fallback).isEmpty
+                              ? ''
+                              : ' · ${nameOf(fallback)}',
                         ]),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,

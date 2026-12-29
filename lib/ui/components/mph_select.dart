@@ -35,6 +35,7 @@ class MphSelect<T> extends StatefulWidget {
   final T value;
   final List<MphOption<T>> options;
   final ValueChanged<T> onChanged;
+
   /// 空值提示；不给就用「未选择」（语言切换后仍跟着变）
   final String? placeholder;
   final bool enabled;
@@ -159,8 +160,8 @@ class _MphSelectState<T> extends State<MphSelect<T>> {
                   Expanded(
                     child: Text(
                       showPlaceholder
-            ? (widget.placeholder ?? L.s('未选择'))
-            : current.label,
+                          ? (widget.placeholder ?? L.s('未选择'))
+                          : current.label,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(

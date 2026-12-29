@@ -58,16 +58,25 @@ class _TrafficPage extends StatelessWidget {
                 ),
                 if (wide) ...[
                   _BarDivider(),
-                  _MiniStat(label: L.s('累计下行'), value: fmtBytes(state.totalDownAll)),
+                  _MiniStat(
+                    label: L.s('累计下行'),
+                    value: fmtBytes(state.totalDownAll),
+                  ),
                   const SizedBox(width: MphSpace.xxl),
-                  _MiniStat(label: L.s('累计上行'), value: fmtBytes(state.totalUpAll)),
+                  _MiniStat(
+                    label: L.s('累计上行'),
+                    value: fmtBytes(state.totalUpAll),
+                  ),
                   const SizedBox(width: MphSpace.xxl),
                   _MiniStat(label: L.s('连接'), value: '${state.connsTotal}'),
                 ],
                 const Spacer(),
                 if (mid)
                   _Tag(
-                    text: L.f('{0}/{1} 端口在跑', [state.runningCount, instances.length]),
+                    text: L.f('{0}/{1} 端口在跑', [
+                      state.runningCount,
+                      instances.length,
+                    ]),
                     color: state.runningCount > 0 ? kGreen : kIdle,
                     icon: Icons.dns_rounded,
                   )
@@ -207,10 +216,7 @@ class _TrafficPage extends StatelessWidget {
       grow: grow,
       children: [
         if (instances.isEmpty)
-          MphEmptyRow(
-            title: L.s('还没有端口档案'),
-            icon: Icons.dns_outlined,
-          )
+          MphEmptyRow(title: L.s('还没有端口档案'), icon: Icons.dns_outlined)
         else ...[
           Padding(
             padding: const EdgeInsets.fromLTRB(MphSpace.md, 0, MphSpace.md, 2),
@@ -243,9 +249,7 @@ class _TrafficPage extends StatelessWidget {
             ),
           ),
           if (grow)
-            Expanded(
-              child: portsList(),
-            )
+            Expanded(child: portsList())
           else
             // 没有档案时才走这条：按行数给高度，别拉一块几百像素的空卡
             SizedBox(
@@ -261,10 +265,7 @@ class _TrafficPage extends StatelessWidget {
       children: [
         metricsBar(),
         const SizedBox(height: MphSpace.md),
-        if (running)
-          Expanded(child: chartCard())
-        else
-          chartCard(grow: false),
+        if (running) Expanded(child: chartCard()) else chartCard(grow: false),
         const SizedBox(height: MphSpace.md),
         // 用户 2026-12-28 01:37：端口卡下半不能再留大片空白。
         // 端口行不多时按行数给高度（卡内仍有滚动），剩余高度全交给上面的曲线；
@@ -552,10 +553,3 @@ class _Legend extends StatelessWidget {
     );
   }
 }
-
-
-
-
-
-
-

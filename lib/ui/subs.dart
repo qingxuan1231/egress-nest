@@ -32,10 +32,10 @@ class _SubsPageState extends State<_SubsPage> {
         .map((inst) => inst.name)
         .toList();
     if (bound.isEmpty) return L.f('已删除「{0}」，重启后不会再出现', [item.name]);
-    return L.f(
-      '已删除「{0}」，重启后不会再出现；{1} 仍绑着这个地址，要换订阅去端口档案',
-      [item.name, bound.join('、')],
-    );
+    return L.f('已删除「{0}」，重启后不会再出现；{1} 仍绑着这个地址，要换订阅去端口档案', [
+      item.name,
+      bound.join('、'),
+    ]);
   }
 
   /// 编辑订阅：改名字 / 换地址（id 不变，端口绑定不丢）
@@ -191,7 +191,7 @@ class _SubsPageState extends State<_SubsPage> {
             child: Scrollbar(
               thickness: 6,
               radius: const Radius.circular(3),
-              child: SingleChildScrollView(child: listBody),
+              child: MphWheelScroll(step: 40, child: listBody),
             ),
           )
         else
@@ -278,7 +278,9 @@ class _SubCardState extends State<_SubCard> {
         .where((s) => s.profileId == item.id && s.error.isNotEmpty)
         .map((s) => s.error)
         .firstOrNull;
-    final rawReason = item.lastError.isNotEmpty ? item.lastError : (poolError ?? '');
+    final rawReason = item.lastError.isNotEmpty
+        ? item.lastError
+        : (poolError ?? '');
     // 原因走 l10n：库里的已知文案在英文/繁中界面能翻出来，未知的照原样显示
     final reason = rawReason.isEmpty ? '' : L.s(rawReason);
     return MouseRegion(
@@ -401,8 +403,10 @@ class _SubCardState extends State<_SubCard> {
                     children: [
                       if (item.totalBytes > 0)
                         _Tag(
-                          text:
-                              L.f('剩余 {0} / {1}', [fmtBytes(item.leftBytes), fmtBytes(item.totalBytes)]),
+                          text: L.f('剩余 {0} / {1}', [
+                            fmtBytes(item.leftBytes),
+                            fmtBytes(item.totalBytes),
+                          ]),
                           color: item.leftBytes < 1024 * 1024 * 1024
                               ? kRed
                               : kIdle,
@@ -512,7 +516,10 @@ class _SubCardState extends State<_SubCard> {
                           PopupMenuItem(value: 0, child: Text(L.s('自动更新：关'))),
                           PopupMenuItem(value: 60, child: Text(L.s('每 1 小时'))),
                           PopupMenuItem(value: 360, child: Text(L.s('每 6 小时'))),
-                          PopupMenuItem(value: 1440, child: Text(L.s('每 24 小时'))),
+                          PopupMenuItem(
+                            value: 1440,
+                            child: Text(L.s('每 24 小时')),
+                          ),
                         ],
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
@@ -651,29 +658,31 @@ class _SubListState extends State<_SubList> {
                   child: SizedBox(
                     height: 38,
                     child: MphListRow(
-                    title: item.name,
-                    // 「使用中」写进副标题：不靠置灰/悬停，任何时候都能看出来
-                    subtitle: item.source == current
-                        ? L.f('单端口使用中 · {0}', [item.short])
-                        : item.short,
-                    icon: item.source == current
-                        ? Icons.check_circle_rounded
-                        : (item.isRemote
-                              ? Icons.cloud_download_rounded
-                              : Icons.description_rounded),
-                    selected: item.source == current,
-                    enabled: true,
-                    busy: _busyId == item.id,
-                    dense: true,
-                    // 删除叉只在鼠标扫到这行时才出现，平时不跟标题抢视线
-                    revealTrailing: true,
-                    trailing: _IconAction(
-                      icon: Icons.close_rounded,
-                      tip: L.s('从订阅列表里删掉'),
-                      enabled: _busyId.isEmpty,
-                      onTap: () => _do(item.id, () => widget.onRemove(item.id)),
-                    ),
-                    onTap: () => _do(item.id, () => widget.onPick(item.source)),
+                      title: item.name,
+                      // 「使用中」写进副标题：不靠置灰/悬停，任何时候都能看出来
+                      subtitle: item.source == current
+                          ? L.f('单端口使用中 · {0}', [item.short])
+                          : item.short,
+                      icon: item.source == current
+                          ? Icons.check_circle_rounded
+                          : (item.isRemote
+                                ? Icons.cloud_download_rounded
+                                : Icons.description_rounded),
+                      selected: item.source == current,
+                      enabled: true,
+                      busy: _busyId == item.id,
+                      dense: true,
+                      // 删除叉只在鼠标扫到这行时才出现，平时不跟标题抢视线
+                      revealTrailing: true,
+                      trailing: _IconAction(
+                        icon: Icons.close_rounded,
+                        tip: L.s('从订阅列表里删掉'),
+                        enabled: _busyId.isEmpty,
+                        onTap: () =>
+                            _do(item.id, () => widget.onRemove(item.id)),
+                      ),
+                      onTap: () =>
+                          _do(item.id, () => widget.onPick(item.source)),
                     ),
                   ),
                 ),
@@ -769,9 +778,7 @@ class _EditSubDialogState extends State<_EditSubDialog> {
             if (changed) ...[
               const SizedBox(height: MphSpace.sm),
               Text(
-                L.s(
-                  '换地址会重下；绑定的端口不受影响',
-                ),
+                L.s('换地址会重下；绑定的端口不受影响'),
                 style: TextStyle(
                   color: kTextFaint,
                   fontSize: MphTextSize.micro,
@@ -854,7 +861,11 @@ class _AddSubDialogState extends State<_AddSubDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _Field(controller: _name, label: L.s('名称（留空自动取域名/文件名）'), hint: L.s('例如 机场A')),
+            _Field(
+              controller: _name,
+              label: L.s('名称（留空自动取域名/文件名）'),
+              hint: L.s('例如 机场A'),
+            ),
             const SizedBox(height: MphSpace.md),
             _Field(
               controller: _source,

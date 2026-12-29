@@ -9,6 +9,9 @@ library;
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/gestures.dart'
+    show GestureBinding, PointerScrollEvent, PointerSignalEvent;
+import 'package:flutter/scheduler.dart' show Ticker;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
@@ -24,7 +27,8 @@ import 'models.dart';
 import 'pac.dart';
 import 'platform/app_update.dart';
 import 'platform/desktop_shell.dart';
-import 'port_row_phase.dart';import 'platform/proc_list.dart';
+import 'port_row_phase.dart';
+import 'platform/proc_list.dart';
 import 'platform/win_host.dart';
 import 'pool.dart';
 import 'ui_prefs.dart';
