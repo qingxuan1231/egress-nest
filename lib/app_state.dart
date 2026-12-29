@@ -228,8 +228,13 @@ class AppState extends ChangeNotifier {
     if (tun != null) store.tunMode = tun;
     if (ipv6Mode != null) store.ipv6Mode = ipv6Mode;
     if (dnsOverride != null) store.dnsOverride = dnsOverride;
-    if (runMode != null)
-      store.runMode = runMode == 'service' ? 'service' : 'user';
+    if (runMode != null) {
+      final next = runMode == 'service' ? 'service' : 'user';
+      // 切运行模式得重启应用：TUN 跟着回到默认关（用户 2026-12-30：
+      // 「重启的时候要默认关闭」），别让旧模式的 true 带过去
+      if (next != store.runMode) store.tunMode = false;
+      store.runMode = next;
+    }
     if (dnsServers != null) {
       store.dnsServers = dnsServers
           .map((item) => item.trim())
@@ -1280,7 +1285,13 @@ class AppState extends ChangeNotifier {
   /// 界面（端口速览）本来就只读 metrics，这里保证「上一次的失败」不会以任何形式残留。
   void _syncPortRowAfterProbe(String id, String ip) {
     final rt = runtimeOf(id);
-    if (rt.pool.error.isNotEmpty) rt.pool.error = '';
+    // 「出口IP互斥」红字归 enforceEgressMutex 管：一次成功实测不能把它抹掉，
+    // 否则撞 IP 提示一闪就没、下一个 tick 又因去重不再写（全量/香港1 撞 IP 就是这样）。
+    if (rt.pool.error.isNotEmpty &&
+        !rt.pool.error.startsWith('出口IP互斥') &&
+        !rt.pool.error.startsWith('出口 IP 互斥')) {
+      rt.pool.error = '';
+    }
     final st = portRetest[id];
     if (st == null || st.status == 'probing') return;
     st
@@ -1392,6 +1403,12 @@ class AppState extends ChangeNotifier {
     if (inst == null) return;
     final rt = runtimeOf(id);
     if (!rt.running || rt.pool.error.isEmpty) return;
+    // 「出口IP互斥」是配置冲突提示，不是「节点挂」：节点能出网也照样撞 IP，
+    // 不能让红字自愈把它清掉（清了下次 tick 又会写、日志刷屏、提示闪烁）。
+    if (rt.pool.error.startsWith('出口IP互斥') ||
+        rt.pool.error.startsWith('出口 IP 互斥')) {
+      return;
+    }
     // 20 秒一次就够：太勤会让卡片在「检测中」和红字之间来回闪
     final nowMs = DateTime.now().millisecondsSinceEpoch;
     if (nowMs - (_healAt[id] ?? 0) < 20000) return;
@@ -2303,7 +2320,12 @@ class AppState extends ChangeNotifier {
       // 关掉就把互斥造成的红字清掉，不再干预任何端口
       for (final inst in [buildSingleInstance(), ...scaleInstances]) {
         final rt = runtimeOf(inst.id);
-        if (rt.pool.error.startsWith('出口 IP 互斥')) rt.pool.error = '';
+        // 互斥红字的实际前缀是「出口IP互斥」（不带空格），以前只比带空格的，
+        // 关掉开关时红字根本清不掉
+        if (rt.pool.error.startsWith('出口IP互斥') ||
+            rt.pool.error.startsWith('出口 IP 互斥')) {
+          rt.pool.error = '';
+        }
       }
     }
     await store.save();
@@ -2363,12 +2385,14 @@ class AppState extends ChangeNotifier {
       // 于是「自己跟自己撞出口 IP」，日志出现 `ports=单端口,单端口`。
       final ports = <Instance>[];
       for (final inst in scaleInstances) {
-        // 多实例的原规则口出口由订阅规则决定，我们换节点都改不动它：
-        // 让它当「占用者」只会把它旁边那些口反复踢来踢去（真机 22:44 香港1/香港2 连换三轮），
-        // 所以互斥不把原规则口算进来。
-        if (inst.usesOriginalRules && inst.id != kSingleId) continue;
+        // 「原规则」口（订阅整包）出口由订阅策略组决定，我们换节点改不动它，
+        // 但仍要算进「占用者」里：以前这里直接 continue 把它排除，结果
+        // 全量 7897 与香港1 同为 18.163.176.48 时互斥完全不管（用户 2026-12-30
+        // 07:24 红框）。它只能做「被提示方」——撞了给它自己挂红字，绝不踢
+        // 旁边自建的口（真机 22:44 教训：让它当占用者会把香港1/香港2 连换三轮）。
         if (runtimeOf(inst.id).running) ports.add(inst);
       }
+      bool isOriginal(Instance i) => i.usesOriginalRules && i.id != kSingleId;
       final byIp = <String, List<Instance>>{};
       for (final inst in ports) {
         final ip = runtimeOf(inst.id).metrics.exitIp.trim();
@@ -2376,17 +2400,53 @@ class AppState extends ChangeNotifier {
         byIp.putIfAbsent(ip, () => <Instance>[]).add(inst);
       }
       var touched = false;
+      // 原规则口：只标红提示（换不动节点），每次 tick 都对齐，不刷日志
+      for (final inst in ports) {
+        if (!isOriginal(inst)) continue;
+        final rt = runtimeOf(inst.id);
+        final ip = rt.metrics.exitIp.trim();
+        final others = ip.isEmpty
+            ? <Instance>[]
+            : (byIp[ip] ?? const <Instance>[])
+                  .where((i) => i.id != inst.id)
+                  .toList();
+        if (others.isEmpty) {
+          if (rt.pool.error.startsWith('出口IP互斥')) {
+            rt.pool.error = '';
+            touched = true;
+          }
+          continue;
+        }
+        final msg =
+            '出口IP互斥：本口按订阅规则走、出口不固定，没法保证与「${others.first.name}」不同（都撞 $ip），请改成固定出口或关掉开关';
+        if (rt.pool.error != msg) {
+          rt.pool.error = msg;
+          touched = true;
+          _egressLog(
+            'mutex 原规则口撞 IP：${inst.name} ip=$ip 占用=${others.first.name}',
+          );
+        }
+      }
+      // 真正参与「换节点裁决」的只有固定出口口
+      final fixedByIp = <String, List<Instance>>{};
+      for (final inst in ports) {
+        if (isOriginal(inst)) continue;
+        final ip = runtimeOf(inst.id).metrics.exitIp.trim();
+        if (ip.isEmpty) continue;
+        fixedByIp.putIfAbsent(ip, () => <Instance>[]).add(inst);
+      }
       // 冲突指纹：IP + 涉及端口。同样的冲突只处理一次，不刷屏、不反复改红字。
-      final signature = byIp.entries
+      final signature = fixedByIp.entries
           .where((e) => e.value.length > 1)
           .map((e) => '${e.key}:${e.value.map((i) => i.id).join(',')}')
           .join(';');
       if (signature.isNotEmpty && signature == _mutexLastConflict) {
+        if (touched) notifyListeners();
         return;
       }
       _mutexLastConflict = signature;
       final now = DateTime.now().millisecondsSinceEpoch;
-      for (final entry in byIp.entries) {
+      for (final entry in fixedByIp.entries) {
         if (entry.value.length < 2) continue;
         final group = entry.value;
         final locked = group.where((i) => prefsOf(i.id).isManual).toList();
@@ -3494,6 +3554,12 @@ if (\$p.CommandLine -like '*instances*$instId*') {
       elevated = out.exitCode == 0;
     } catch (_) {
       elevated = false;
+    }
+    // 没管理员（例如刚重启应用）时 TUN 一律归零并落盘：用户 2026-12-30 要求
+    // 「没有管理员的时候要默认关闭」，不能让上次的 true 一直挂着骗人
+    if (!elevated && store.tunMode) {
+      store.tunMode = false;
+      await store.save();
     }
     notifyListeners();
   }

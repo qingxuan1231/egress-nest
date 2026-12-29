@@ -553,6 +553,8 @@ const Map<String, String> kL10nEn = {
   "已生效": "In effect",
   "待重启": "Restart needed",
   "未生效 · 需管理员": "Not in effect · needs admin",
+  "已生效：运行中的端口按当前 TUN 设置启动":
+      "In effect: running ports started with the current TUN setting",
   "TUN 需管理员：点「以管理员身份重启」": "TUN needs admin: click \"Restart as administrator\"",
   "稍后": "Later",
   "现在重启": "Restart now",
@@ -918,6 +920,7 @@ const Map<String, String> kL10nHant = {
   "已生效": "已生效",
   "待重启": "待重啟",
   "未生效 · 需管理员": "未生效 · 需管理員",
+  "已生效：运行中的端口按当前 TUN 设置启动": "已生效：運行中的端口按當前 TUN 設置啟動",
   "TUN 需管理员：点「以管理员身份重启」": "TUN 需管理員：點「以管理員身份重啟」",
   "稍后": "稍後",
   "现在重启": "現在重啟",

@@ -835,7 +835,7 @@ if ($d.ShowDialog() -eq 'OK') { Write-Output $d.FileName }
                   height: 1.55,
                 ),
               ),
-              if (state.store.runMode == 'service' && _elevated != true)
+              if (!state.elevated)
                 Padding(
                   padding: const EdgeInsets.only(top: 4),
                   child: _GhostButton(
@@ -860,26 +860,26 @@ if ($d.ShowDialog() -eq 'OK') { Write-Output $d.FileName }
                 )
               : state.runningCount == 0
               ? null
-              : _Tag(
-                  text: state.tunPendingRestart ? L.s('待重启') : L.s('已生效'),
-                  color: state.tunPendingRestart ? kWarn : kGreen,
-                  icon: state.tunPendingRestart
-                      ? Icons.restart_alt_rounded
-                      : Icons.check_circle_outline_rounded,
+              : state.tunPendingRestart
+              ? _Tag(
+                  text: L.s('待重启'),
+                  color: kWarn,
+                  icon: Icons.restart_alt_rounded,
+                )
+              // 「已生效」常驻绿标会误导（TUN 关着时也挂一个已生效）：
+              // 改成 hover 提示，鼠标放上去才显示含义（用户 2026-12-30 要求）
+              : Tooltip(
+                  message: L.s('已生效：运行中的端口按当前 TUN 设置启动'),
+                  child: Icon(
+                    Icons.info_outline_rounded,
+                    size: 15,
+                    color: kTextFaint,
+                  ),
                 ),
           // 没提权＝点不动：TUN 要建虚拟网卡，内核只会报 Access is denied，
           // 开关直接置灰，别让人以为点开了就生效（用户 2026-12-30 要求）
           onChanged: state.elevated ? _onTunToggled : null,
         ),
-        if (!state.elevated)
-          Padding(
-            padding: const EdgeInsets.only(top: 4),
-            child: _GhostButton(
-              label: L.s('以管理员身份重启'),
-              icon: Icons.admin_panel_settings_outlined,
-              onTap: _restartElevated,
-            ),
-          ),
         _SwitchRow(
           label: L.s('DNS 覆写'),
           hint: L.s('关＝内置 DoH；开＝用下列解析器'),
