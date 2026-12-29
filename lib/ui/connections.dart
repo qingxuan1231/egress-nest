@@ -98,7 +98,6 @@ class _ConnectionsPage extends StatelessWidget {
               child: MphEmptyRow(
                 icon: Icons.receipt_long_rounded,
                 title: L.s('没有正在运行的端口'),
-                message: L.s('启动端口后，这里会列出每条连接命中的规则与走的节点'),
               ),
             ),
           )

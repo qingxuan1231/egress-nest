@@ -485,7 +485,7 @@ class _EmptyHint extends StatelessWidget {
           Text(L.s('还没有实例'), style: Theme.of(context).textTheme.titleLarge),
           const SizedBox(height: MphSpace.s6),
           Text(
-            L.s('一个实例就是一个端口，可以给每个端口配不同的订阅和节点'),
+            L.s('一个端口一个实例'),
             style: TextStyle(color: kTextDim, fontSize: MphTextSize.body),
           ),
           const SizedBox(height: 18),

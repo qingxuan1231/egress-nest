@@ -75,14 +75,14 @@ class _SiteProbeCardState extends State<_SiteProbeCard> {
       if (_intervalMin <= 0) {
         return _lastAt > 0 ? L.s('手动检测') : L.s('未测');
       }
-      if (target == null) return L.s('未运行');
+      if (target == null) return '';
       if (next <= 0) return L.s('待排程');
       final left =
           ((next - DateTime.now().millisecondsSinceEpoch) / 1000).ceil();
       // 到期那一刻还没测完就写「即将检测」，不显示负数
       return left <= 0
           ? L.s('即将检测')
-          : L.f('{0} 秒后检测（{1}）', ['$left', _hhmm(next)]);
+          : L.f('{0} 秒后', ['$left']);
     }
 
     // 页头三行（端口/节点、口径说明）不参与拉伸，九宫格负责吃掉剩余高度
@@ -101,8 +101,8 @@ class _SiteProbeCardState extends State<_SiteProbeCard> {
           Expanded(
             child: Text(
               target == null
-                  ? L.s('没有运行中的端口，先启动一个实例再检测')
-                  : L.f('经 127.0.0.1:{0} · {1}{2}', [
+                  ? L.s('先启动一个端口')
+                  : L.f('经 :{0} · {1}{2}', [
                       target.port,
                       target.label,
                       target.node.isEmpty ? '' : ' · ${target.node}',
@@ -136,16 +136,7 @@ class _SiteProbeCardState extends State<_SiteProbeCard> {
           ),
         ],
       ),
-      const SizedBox(height: MphSpace.s6),
-      // 口径写清楚（用户 2026-12-28 00:11）：格子里的数是「站点耗时」全程，
-      // 节点行上的「节点延迟」是 TCP 敲门，两者不是一回事，不许混成一个数。
-      Text(
-        L.s('站点耗时＝经本端口 DNS+TLS+首字节全程（热连接两枪取中位数）；「节点延迟」＝到节点服务器 TCP 敲门'),
-        // 用户 2026-12-28 05:52 第 2 条：小窗口下这段说明不许被裁成半句
-        maxLines: 3,
-        overflow: TextOverflow.ellipsis,
-        style: TextStyle(color: kTextFaint, fontSize: MphTextSize.micro),
-      ),
+      // 口径段（2026-12-29 按用户要求删除说明性文字，只留标签与状态）
       const SizedBox(height: MphSpace.s6),
     ];
 
@@ -239,7 +230,7 @@ class _SiteProbeCardState extends State<_SiteProbeCard> {
           // 用户 2026-12-28 03:31 第 5 条：站点可增删改、可恢复默认九站
           _IconAction(
             icon: Icons.tune_rounded,
-            tip: L.s('自定义站点（增删改 / 恢复默认九站）'),
+            tip: L.s('可增删改站点'),
             enabled: true,
             onTap: () => showSitesDialog(context, widget.state),
           ),
@@ -498,7 +489,7 @@ class _SitesDialogState extends State<_SitesDialog> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              L.s('默认是九个常用站点，可增删改后保存；卡片最高三行，窗口缩小时最低一行，多了卡内滚。'),
+              L.s('默认九站，可增删改；多了卡内滚'),
               style: TextStyle(color: kTextDim, fontSize: MphTextSize.micro),
             ),
             const SizedBox(height: MphSpace.sm),

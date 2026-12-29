@@ -171,8 +171,8 @@ class _SingleBodyState extends State<_SingleBody> {
         toast(
           context,
           wasAuto
-              ? L.s('已预选，启动后直接用这个节点（手动选择，AUTO 已退出）')
-              : L.s('已预选，启动后直接用这个节点'),
+              ? L.s('已预选')
+              : L.s('已预选'),
         );
       }
       return;
@@ -182,7 +182,7 @@ class _SingleBodyState extends State<_SingleBody> {
       await state.selectSingleNode(name, group: _group);
       if (mounted) {
         setState(() => _node = name);
-        if (wasAuto) toast(context, L.s('手动选择，AUTO 已退出（点 AUTO 恢复自动选优）'));
+        if (wasAuto) toast(context, L.s('已退出 AUTO'));
       }
       // 换节点后出口一定变了：顺手重测一次，别让「出口 IP」一直停在上一跳
       unawaited(state.checkIp(AppState.kSingleId));
@@ -549,7 +549,7 @@ class _SingleBodyState extends State<_SingleBody> {
       // 用户 2026-12-28 03:31 第 2 条：AUTO 自动选项，与手动锁定并存，当前模式明示
       if (_nodes.isNotEmpty)
         MphListRow(
-          title: L.s('AUTO 自动选优（混合探针选快慢 + 204 确认）'),
+          title: L.s('AUTO 自动选优'),
           icon: autoActive
               ? Icons.check_circle_rounded
               : Icons.auto_awesome_rounded,
@@ -576,14 +576,14 @@ class _SingleBodyState extends State<_SingleBody> {
           kind: MphStateKind.empty,
           compact: true,
           title: L.s('这个端口还没启动'),
-          message: L.s('点右上角「启动」，起来后这里会列出全部节点'),
+          message: L.s('启动后列出全部节点'),
         )
       else if (_nodes.isEmpty)
         MphStateView(
           kind: MphStateKind.loading,
           compact: true,
           title: L.s('正在读取节点…'),
-          message: L.s('订阅解析完会自动出现，稍等两三秒'),
+          message: L.s('订阅解析后自动出现'),
         )
       else if (visibleNodes.isEmpty)
         MphStateView(
@@ -699,7 +699,7 @@ class _SingleBodyState extends State<_SingleBody> {
     final emptyHint = MphStateView(
       kind: MphStateKind.empty,
       title: L.s('这个端口还没启动'),
-      message: L.s('点右上「启动」，起来后这里会列出全部节点'),
+      message: L.s('启动后列出全部节点'),
       compact: true,
     );
     final nodesCard = _Section(
@@ -707,7 +707,7 @@ class _SingleBodyState extends State<_SingleBody> {
       icon: Icons.route_rounded,
       count: _nodes.isEmpty
           ? null
-          : L.f('{0}/{1} 个节点 · 已测 {2}/{1}', [
+          : L.f('{0}/{1} · 测 {2}', [
               visibleNodes.length,
               _nodes.length,
               measured,
@@ -766,22 +766,7 @@ class _SingleBodyState extends State<_SingleBody> {
                   if (showCurrent) currentRow,
                   if (showCurrent) const SizedBox(height: 2),
                   statsStrip,
-                  // 用户 2026-12-28：出口类型必须就地注明来历与局限，不许当结论
-                  const SizedBox(height: 2),
-                  Tooltip(
-                    message: L.s(
-                      '出口类型（机房 / 住宅 / 移动网络）来自 IP 数据库标注（ip-api），仅供参考，可能误判：广播 IP、住宅转售、数据库滞后。',
-                    ),
-                    child: Text(
-                      L.s('出口类型为 IP 数据库标注，仅供参考，可能误判'),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: kTextFaint,
-                        fontSize: MphTextSize.micro,
-                      ),
-                    ),
-                  ),
+                  // 类型口径说明已删（2026-12-29 用户：卡片不写说明文字）
                   const SizedBox(height: MphSpace.s6),
                   if (_nodes.isEmpty)
                     Padding(
@@ -806,17 +791,8 @@ class _SingleBodyState extends State<_SingleBody> {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: grow ? MainAxisSize.max : MainAxisSize.min,
       children: [
-        Text(
-          L.s(
-            '单端口只跑一个进程一个端口，日常上网就用它；多实例每个端口一个进程，用来分工。两者互斥：切到单端口会把多实例全停掉，切回来需要重新启动。',
-          ),
-          style: TextStyle(
-            color: kTextDim,
-            fontSize: MphTextSize.body,
-            height: 1.6,
-          ),
-        ),
-        if (grow) const Spacer() else const SizedBox(height: MphSpace.sm),
+        // 说明句已删（2026-12-29 用户：UI 只留标签与状态，不写讲解）
+        if (grow) const Spacer(),
         MphRow(
           wrap: true,
           spacing: MphSpace.sm,
@@ -884,19 +860,6 @@ class _SingleBodyState extends State<_SingleBody> {
         Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-                  Text(
-                    L.s(
-                      running
-                          ? '这个端口正在运行。下面是当前生效的配置；改订阅要先停止再启动。'
-                          : '这个端口还没启动。下面是启动后会用的配置，确认无误后点右上「启动」。',
-                    ),
-                    style: TextStyle(
-                      color: kTextDim,
-                      fontSize: MphTextSize.body,
-                      height: 1.6,
-                    ),
-                  ),
-                  const SizedBox(height: MphSpace.md),
                   MphRow(
                     wrap: true,
                     spacing: MphSpace.sm,
@@ -936,39 +899,7 @@ class _SingleBodyState extends State<_SingleBody> {
                       ),
                     ),
                   ],
-                  // 大窗口（2560×1392）下这张卡会拿到七八百像素高：只放四格会留一片空卡，
-                  // 所以把「启动后这里会发生什么」摊成三步写清楚，既填空也回答真问题。
-                  const SizedBox(height: MphSpace.lg),
-                  _GuideStep(
-                    index: 1,
-                    text: L.s(
-                      '点右上「启动」后，会用上面这个订阅建池；全局/规则按「分流模式」走，端口固定在 127.0.0.1。',
-                    ),
-                  ),
-                  _GuideStep(
-                    index: 2,
-                    text: L.s(
-                      '起来后这里列出全部节点，点一行即切过去；「节点延迟」是到节点服务器的 TCP 敲门，和路由器后台量级可比。',
-                    ),
-                  ),
-                  _GuideStep(
-                    index: 3,
-                    text: L.s(
-                      '站点耗时在「站点连通性」里，每站热连接两枪取中位数；出口 IP 启动后自动显示，切节点会跟着刷新。',
-                    ),
-                  ),
-                  const SizedBox(height: MphSpace.sm),
-                  // 用户 2026-12-28：类型标注必须写明来历与局限，不许当结论
-                  Text(
-                    L.s(
-                      '出口类型（机房 / 住宅 / 移动网络）来自 IP 数据库标注（ip-api），仅供参考，可能误判：广播 IP、住宅转售、数据库滞后。',
-                    ),
-                    style: TextStyle(
-                      color: kTextFaint,
-                      fontSize: MphTextSize.micro,
-                      height: 1.5,
-                    ),
-                  ),
+                  // 三步引导与类型免责都已删（2026-12-29 用户：不写讲解，只留信息格）
           ],
         ),
       ],
@@ -1088,55 +1019,6 @@ class _SingleBodyState extends State<_SingleBody> {
           ],
         );
       },
-    );
-  }
-}
-
-/// 启动前清单里的一步：圆形序号 + 一行说明（大窗口下把卡的空白填成有用的说明）
-class _GuideStep extends StatelessWidget {
-  const _GuideStep({required this.index, required this.text});
-
-  final int index;
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: MphSpace.sm),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            width: 18,
-            height: 18,
-            margin: const EdgeInsets.only(top: 2),
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: kAccent.withValues(alpha: 0.14),
-              shape: BoxShape.circle,
-            ),
-            child: Text(
-              '$index',
-              style: TextStyle(
-                color: kAccent,
-                fontSize: MphTextSize.micro,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-          const SizedBox(width: MphSpace.s6),
-          Expanded(
-            child: Text(
-              text,
-              style: TextStyle(
-                color: kTextDim,
-                fontSize: MphTextSize.body,
-                height: 1.55,
-              ),
-            ),
-          ),
-        ],
-      ),
     );
   }
 }

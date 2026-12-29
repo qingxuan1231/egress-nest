@@ -331,7 +331,7 @@ class _SiteRulesCardState extends State<_SiteRulesCard> {
           kind: MphStateKind.empty,
           compact: true,
           title: L.s('还没有规则'),
-          message: L.s('加一条「youtube.com → 某个端口档案」，走这个 PAC 的浏览器就只把该站交给那个端口'),
+          message: L.s('加一条「域名 → 端口档案」的规则'),
         )
       else
         for (final i in _visible)
@@ -423,7 +423,7 @@ class _SiteRulesCardState extends State<_SiteRulesCard> {
             if (deadCount == 0) return const SizedBox.shrink();
             return _WarnLine(
               text:
-                  L.s(L.f('有 {0} 条规则的目标端口没在运行：PAC 里已临时跳过，命中这些域名会走默认走向。启动对应端口后自动恢复，不用改规则。', [deadCount])),
+                  L.s(L.f('有 {0} 条规则的目标端口没在运行，PAC 已临时跳过', [deadCount])),
             );
           },
         ),
@@ -448,7 +448,7 @@ class _SiteRulesCardState extends State<_SiteRulesCard> {
           storageKey: 'routing.siteHelp',
           title: L.s('匹配方式与优先级说明'),
           child: Text(
-            L.s('后缀：youtube.com 同时命中 www.youtube.com 等子域；精确：只命中完全相同的域名；关键词：域名里含这个词就命中（如 goog）。顺序从上到下就是优先级，先命中先用；停用的规则不写进 PAC。保存时按「匹配方式 + 域名」去重。'),
+            L.s('后缀含子域；精确只同名；关键词含即中。自上而下取先命中。'),
             style: TextStyle(
               color: kTextFaint,
               fontSize: MphTextSize.micro,
@@ -761,7 +761,7 @@ class _SoftwareRulesCardState extends State<_SoftwareRulesCard> {
           compact: true,
           title: L.s('还没有软件规则'),
           message:
-              L.s('点「选择进程」从正在运行的应用里挑（Chrome、Muse、Steam…），不用手抄 exe 名；选中后自动生成 PROCESS-NAME 规则'),
+              L.s('从运行中的应用里挑，自动生成规则'),
         )
       else
         for (var i = 0; i < _rules.length; i++) _softwareRow(i, instances),
@@ -780,7 +780,7 @@ class _SoftwareRulesCardState extends State<_SoftwareRulesCard> {
       children: [
         _WarnLine(
           text:
-              L.s('PAC 只看得到域名、看不到进程：软件规则不会由 PAC 生效。要让 PROCESS-NAME 真正按进程分流，得开 TUN 让该进程流量先进内核；不开 TUN 时，唯一办法是在这个软件自己的代理设置里填它的目标端口。'),
+              L.s('PAC 看不到进程：不开 TUN 时，请在软件里填目标端口。'),
         ),
         const SizedBox(height: MphSpace.s6),
         Wrap(
@@ -840,7 +840,7 @@ class _SoftwareRulesCardState extends State<_SoftwareRulesCard> {
           storageKey: 'routing.softwareHelp',
           title: L.s('为什么软件规则不经过 PAC'),
           child: Text(
-            L.s('PAC 是浏览器/系统按域名来问「这个域名走哪个代理」，协议里没有进程信息。要按进程分流只有两条路：① 每个软件自己填端口（本页给的就是这个指引）；② 进程流量先进内核（TUN 模式）再用 PROCESS-NAME 匹配——当前版本没有开 TUN，所以 PROCESS-NAME 只在目标端口的内核配置里预置，等你自己把该进程的流量导进来才生效。'),
+            L.s('PAC 只有域名信息，没有进程。按进程分流：软件里填端口，或开 TUN。'),
             style: TextStyle(
               color: kTextFaint,
               fontSize: MphTextSize.micro,
@@ -858,7 +858,7 @@ class _SoftwareRulesCardState extends State<_SoftwareRulesCard> {
     final effect = inst == null
         ? L.s('目标端口档案不存在')
         : rule.enabled
-        ? L.f('在软件里把代理填 127.0.0.1:{0}（PAC 不生效；TUN 下可用 PROCESS-NAME）', [inst.port])
+        ? L.f('在软件里填 127.0.0.1:{0}', [inst.port])
         : L.s('已停用');
     return Padding(
       padding: const EdgeInsets.only(bottom: MphSpace.s6),
@@ -1369,7 +1369,6 @@ class _PacPreviewCard extends StatelessWidget {
           MphEmptyRow(
             icon: Icons.rule_rounded,
             title: L.s('还没有生效的域名规则'),
-            message: L.s('没有命中的域名按下面「兜底」走；端口全停时一律拒绝，不会直连'),
           )
         else
           Expanded(

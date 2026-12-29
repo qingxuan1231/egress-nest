@@ -209,7 +209,6 @@ class _TrafficPage extends StatelessWidget {
         if (instances.isEmpty)
           MphEmptyRow(
             title: L.s('还没有端口档案'),
-            message: L.s('在总览新建一个端口档案，启动后这里逐行显示'),
             icon: Icons.dns_outlined,
           )
         else ...[

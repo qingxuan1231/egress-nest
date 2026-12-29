@@ -279,7 +279,7 @@ Future<void> showInstanceDialog(
                         )
                       else
                         Text(
-                          L.s('整条订阅的全部节点都会进 PROXY 组，默认用第一个，可在总览卡片里换。'),
+                          L.s('全部节点进 PROXY 组，默认第一个'),
                           style: TextStyle(
                             color: kTextFaint,
                             fontSize: MphTextSize.caption,
@@ -320,10 +320,10 @@ Future<void> showInstanceDialog(
                       const SizedBox(height: MphSpace.xs),
                       Text(
                         ruleSource == 'original'
-                            ? L.s('原规则：完整跑订阅自己的策略组和规则，出口不固定、本口不标地区、不能绑 MuseIsle；组名对不上会直接报错不静默丢规则。')
+                            ? L.s('跑订阅原规则，出口不固定')
                             : ruleSource == 'custom'
-                            ? L.s('自定义规则集：跑本应用的国内直连/广告拦截规则，出口仍是本口固定地区节点。')
-                            : L.s('固定出口：不跑订阅原规则，全部流量走本口地区节点，出口固定可预测（MuseIsle 绑定靠它）。'),
+                            ? L.s('跑内置直连/拦截规则，出口同本口')
+                            : L.s('只走本口地区节点，出口固定可预测'),
                         style: TextStyle(
                           color: kTextFaint,
                           fontSize: MphTextSize.caption,
@@ -359,7 +359,7 @@ Future<void> showInstanceDialog(
                               return Padding(
                                 padding: const EdgeInsets.only(top: MphSpace.xs),
                                 child: Text(
-                                  L.s('这条订阅里没有 rules / 策略组，原规则模式起不来：请换一条，或改用固定出口'),
+                                  L.s('这条订阅没有 rules，原规则模式起不来'),
                                   style: TextStyle(
                                     color: kRed,
                                     fontSize: MphTextSize.caption,
@@ -457,7 +457,7 @@ Future<void> showInstanceDialog(
                             ),
                             const SizedBox(height: MphSpace.xs),
                             Text(
-                              L.f('阈值与间隔留 0 时用设置页里的全局值：健康检查 {0}s / 阈值 {1}ms / 冷却 {2}s', [state.store.poolInterval, state.store.poolThreshold, state.store.poolCooldown]),
+                              L.f('留 0 用全局值（{0}s / {1}ms / {2}s）', [state.store.poolInterval, state.store.poolThreshold, state.store.poolCooldown]),
                               style: TextStyle(
                                 color: kTextFaint,
                                 fontSize: MphTextSize.micro,
@@ -616,7 +616,7 @@ Future<void> showInstanceDialog(
                             ),
                             const SizedBox(height: MphSpace.xs),
                             Text(
-                              L.s('只决定这个端口从哪块网卡出去，不改分流规则；选中的网卡启动时不在线会回落成自动，日志里会记一行。'),
+                              L.s('只管出口网卡；网卡不在线会回落成自动'),
                               style: TextStyle(
                                 color: kTextFaint,
                                 fontSize: MphTextSize.micro,
@@ -1005,6 +1005,53 @@ class _NodesDialogState extends State<_NodesDialog> {
 
   /// 正在单测的节点名（一行一个，互不影响）
   final Set<String> _measuring = {};
+
+  /// 正在批量重测全部节点
+  bool _testingAll = false;
+
+  /// 批量重测：对这份端口档案当前的候选节点全量做 TCP 敲门，
+  /// 与单端口「测延迟」同一套口径（并发 6、超时 3s、失败记 -1），
+  /// 结果写进 rt.pool.delays；只测不等、不改当前出口，也不动手动锁定。
+  Future<void> _testAll() async {
+    if (_testingAll) return;
+    setState(() => _testingAll = true);
+    var count = 0;
+    try {
+      final groups = await widget.state.proxies(
+        widget.inst.id,
+        includeGlobal: true,
+      );
+      final names = <String>[];
+      for (final group in groups) {
+        for (final node in group.all) {
+          if (node == 'AUTO' || isFakeRow(node)) continue;
+          if (!names.contains(node)) names.add(node);
+        }
+      }
+      count = names.length;
+      if (names.isEmpty) {
+        if (mounted) toast(context, L.s('没有可测的节点'), error: true);
+        return;
+      }
+      await widget.state.knockAllNodes(widget.inst.id, nodes: names);
+    } catch (err) {
+      if (mounted) {
+        toast(
+          context,
+          err is StateError ? err.message : err.toString(),
+          error: true,
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _testingAll = false;
+          _future = widget.state.proxies(widget.inst.id);
+        });
+        if (count > 0) toast(context, L.f('已重测 {0} 个节点', [count]));
+      }
+    }
+  }
 
   /// 钉住/星标/拉黑是存在实例偏好里的，改完必须当场重画：
   /// 以前只在「刷新」时重读，点了图标像是没反应（用户截图指出的三个标）。
@@ -1684,6 +1731,10 @@ class _NodesDialogState extends State<_NodesDialog> {
         ),
       ),
       actions: [
+        TextButton(
+          onPressed: _testingAll ? null : _testAll,
+          child: Text(_testingAll ? L.s('测速中…') : L.s('重测全部')),
+        ),
         TextButton(
           onPressed: () =>
               setState(() => _future = widget.state.proxies(widget.inst.id)),

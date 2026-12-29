@@ -188,7 +188,7 @@ class _ProcessPickerDialogState extends State<_ProcessPickerDialog> {
                 const SizedBox(width: MphSpace.xs),
                 Expanded(
                   child: Text(
-                    L.s('选中后按进程名（PROCESS-NAME）生成规则；PAC 看不到进程，要真正按软件分流得开 TUN，或者在该软件里直接填目标端口。'),
+                    L.s('生成 PROCESS-NAME 规则；PAC 不按进程分流'),
                     style: TextStyle(
                       color: kTextFaint,
                       fontSize: MphTextSize.micro,

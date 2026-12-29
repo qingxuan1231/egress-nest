@@ -93,7 +93,7 @@ class _SubsPageState extends State<_SubsPage> {
         ? MphStateView(
             kind: MphStateKind.empty,
             title: L.s('还没有订阅'),
-            message: L.s('点右上「添加订阅」，粘贴订阅链接或填本地 YAML 路径；之后再从列表里挑给哪个端口用。'),
+            message: L.s('粘贴订阅链接或本地 YAML 路径'),
             actionLabel: L.s('添加订阅'),
             onAction: _add,
           )
@@ -616,7 +616,7 @@ class _SubListState extends State<_SubList> {
         ),
         child: Center(
           child: Text(
-            L.s('还没有订阅：到「订阅」页添加（粘贴链接或填本地 YAML），这里只负责选哪个订阅跑'),
+            L.s('还没有订阅，去「订阅」页添加'),
             style: TextStyle(color: kTextDim, fontSize: 11),
           ),
         ),
@@ -770,7 +770,7 @@ class _EditSubDialogState extends State<_EditSubDialog> {
               const SizedBox(height: MphSpace.sm),
               Text(
                 L.s(
-                  '地址换了会按新地址重下一次；端口档案和单端口里绑的是这条订阅本身，不会丢。',
+                  '换地址会重下；绑定的端口不受影响',
                 ),
                 style: TextStyle(
                   color: kTextFaint,
@@ -824,7 +824,7 @@ class _AddSubDialogState extends State<_AddSubDialog> {
   Future<void> _submit() async {
     final src = _source.text.trim();
     if (src.isEmpty) {
-      setState(() => _error = L.s('粘贴订阅链接，或填本机 YAML 的完整路径'));
+      setState(() => _error = L.s('粘贴订阅链接或 YAML 路径'));
       return;
     }
     setState(() {

@@ -150,7 +150,7 @@ class _MphConnTableState extends State<MphConnTable> {
                   kind: MphStateKind.empty,
                   compact: true,
                   title: L.s('没有匹配的连接'),
-                  message: L.s('让程序走这个端口后，请求会实时出现在这里'),
+                  message: L.s('走本端口后实时显示'),
                 )
               : Scrollbar(
                   child: ListView.builder(

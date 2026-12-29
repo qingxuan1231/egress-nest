@@ -1501,6 +1501,20 @@ class AppState extends ChangeNotifier {
   /// 每个端口档案上次出口巡检的时间（毫秒），避免每秒钟都去测
   final Map<String, int> _egressAt = {};
 
+  /// 被拒绝（节点全挂）后下一次重试的间隔（分钟）：多口按端口自检间隔
+  /// （poolInterval），单口按「节点测延迟定时」；都没设就 1 分钟。
+  int nextRetryMinutes({bool single = false}) {
+    final primary = single ? store.nodeProbeIntervalMin : store.poolInterval;
+    final fallback = single ? store.poolInterval : store.nodeProbeIntervalMin;
+    final min = primary > 0 ? primary : fallback;
+    return min > 0 ? min.clamp(1, 3600) : 1;
+  }
+
+  int nextDelayProbeAt({bool single = false}) {
+    return DateTime.now().millisecondsSinceEpoch +
+        nextRetryMinutes(single: single) * 60000;
+  }
+
   /// 每个实例上次「经本端口探健康地址」的时间（毫秒）。
   /// 出口 IP 有值不代表这个端口现在还能上网：真机 17892 拿到 JP 出口 IP 后，
   /// 经端口请求 generate_204 一直是 502/000，界面却照旧显示「正常 + 出口 JP」。
@@ -1658,12 +1672,13 @@ class AppState extends ChangeNotifier {
     }
     if (delays.values.every((value) => value <= 0)) {
       // 一个都测不通：不管是节点全挂还是本机断网，都当「池不可用」处理并明确拒绝，
-      // 配置里也是 PROXY -> REJECT，不会悄悄直连
+      // 配置里也是 PROXY -> REJECT，不会悄悄直连。
+      // 但端口继续跑、节点不动，等下一次测延迟（用户 2026-12-29 22:06）。
       rt.pool
         ..delays.clear()
-        ..error =
-            '${regionLabel(inst.pickValue)}池全部节点不可用，已拒绝连接（不会偷偷直连；若本机也断网请先检查网络）'
+        ..error = '${regionLabel(inst.pickValue)}池全部节点不可用，已拒绝连接（保持当前节点，到点再测）'
         ..switchReason = '全部不可用';
+      _egressAt[id] = nextDelayProbeAt();
       notifyListeners();
       return;
     }
@@ -1733,8 +1748,10 @@ class AppState extends ChangeNotifier {
     // 确认不过就标「代理不可用」并换下一个候选；全都不行就明确拒绝，绝不直连。
     final ordered = _rankCandidates(rt, candidates, delays, exclude: current);
     if (ordered.isEmpty) {
-      rt.pool.error = '${regionLabel(inst.pickValue)}池全部节点不可用，已拒绝连接（不会偷偷直连）';
+      rt.pool.error =
+          '${regionLabel(inst.pickValue)}池全部节点不可用，已拒绝连接（保持当前节点，到点再测）';
       rt.pool.switchReason = '全部不可用';
+      _egressAt[id] = nextDelayProbeAt();
       notifyListeners();
       return;
     }
@@ -1780,9 +1797,24 @@ class AppState extends ChangeNotifier {
       break;
     }
     if (confirmed == null) {
+      // 全都不行也不许停在最后一个试过的死节点上：切回探测前的节点，端口继续跑，
+      // 到用户设的测延迟时间再重测（用户 2026-12-29 22:06）。
+      if (current.isNotEmpty) {
+        try {
+          await KernelApi.request(
+            inst,
+            '/proxies/PROXY',
+            method: 'PUT',
+            body: {'name': current},
+            timeoutMs: 5000,
+          );
+          rt.metrics.node = current;
+        } catch (_) {}
+      }
       rt.pool.error =
-          '${regionLabel(inst.pickValue)}池里的候选都敲门通但 204 不通（代理环节不可用），已拒绝连接（不会偷偷直连）';
+          '${regionLabel(inst.pickValue)}池候选 204 不通，已拒绝连接（保持「${current.isEmpty ? '无' : current}」，到点再测）';
       rt.pool.switchReason = '候选 204 全失败';
+      _egressAt[id] = nextDelayProbeAt();
       notifyListeners();
     }
   }
@@ -1939,13 +1971,12 @@ class AppState extends ChangeNotifier {
       await store.save();
       return;
     }
-    final old = first.port;
     first.port = kCompatPort;
     store.compatPortMigrated = true;
     await store.save();
     compatPortNote = L.f(
-      '第一个端口已从 {0} 换到兼容口 {1}：Moltskin 等本机代理工具能直接扫到这个口（新增端口从 {2} 往后排，不占这个位置）',
-      [old, kCompatPort, kMultiPortStart],
+      '第一个端口已换到兼容口 {0}，新增端口从 {1} 往后排',
+      [kCompatPort, kMultiPortStart],
     );
     _egressLog(compatPortNote);
   }
@@ -2369,13 +2400,18 @@ class AppState extends ChangeNotifier {
         final tries = _mutexSwitchCount[victim.id] ?? 0;
         final cool = _mutexCooldown[victim.id] ?? 0;
         if (tries >= 3) {
+          // 用户 2026-12-29 22:06：撞 IP 也不许直接把端口停掉——保持最后一个节点继续跑，
+          // 标红说明冲突，等下一次测延迟/冷却到点再重新试换节点。
           rt.pool.error =
-              '出口IP互斥：同地区池换过 $tries 个节点都跟「${occupant.name}」撞 IP，已停止本口，不直连（冷却后可再试）';
+              '出口IP互斥：同地区池换过 $tries 个节点都跟「${occupant.name}」撞 IP，'
+              '保持当前节点，等下次测延迟再试';
           _egressLog(
-            'mutex 放弃：${victim.name} ip=${entry.key} 占用=${occupant.name} tries=$tries',
+            'mutex 放弃换节点（保持运行）：${victim.name} ip=${entry.key} 占用=${occupant.name} tries=$tries',
           );
+          _mutexSwitchCount[victim.id] = 0;
+          _mutexCooldown[victim.id] =
+              DateTime.now().millisecondsSinceEpoch + 300000;
           touched = true;
-          unawaited(stopInstance(victim.id));
           continue;
         }
         if (now < cool) continue;
@@ -2384,13 +2420,14 @@ class AppState extends ChangeNotifier {
           victim,
         ).where((node) => node.name != current).toList();
         if (cands.isEmpty) {
+          // 同上：池里没别的节点可换时也保持运行，不擅自停口
           rt.pool.error =
-              '出口IP互斥：同地区池里没有别的可用节点，无法避开「${occupant.name}」的 ${entry.key}，已停止本口，不直连';
+              '出口IP互斥：同地区池里没有别的节点可避开「${occupant.name}」的 ${entry.key}，'
+              '保持当前节点';
           _egressLog(
-            'mutex 无候选：${victim.name} region=${victim.pickValue} ip=${entry.key}',
+            'mutex 无候选（保持运行）：${victim.name} region=${victim.pickValue} ip=${entry.key}',
           );
           touched = true;
-          unawaited(stopInstance(victim.id));
           continue;
         }
         final next = cands[tries % cands.length];
@@ -3300,7 +3337,7 @@ if (\$p.CommandLine -like '*instances*$instId*') {
           ..why =
               (inst.id == kSingleId
                   ? '单端口：按订阅整包策略走，出口由订阅规则决定'
-                  : '原规则口：出口不固定（由订阅策略组决定），不可绑 MuseIsle') +
+                  : '原规则口 · 出口不固定') +
               (packageIssueText.isEmpty ? '' : ' · $packageIssueText');
         unawaited(checkIp(id, silent: true, fast: true));
       } else if (inst.usesPool && inst.pickKind == 'region') {
@@ -3665,7 +3702,8 @@ if (\$p.CommandLine -like '*instances*$instId*') {
     }
     rt.error =
         '订阅里的节点经 ${store.singlePort} 实测都不通（试了 $tried 个），'
-        '已停在这里不直连；换一个订阅或换一个节点再试';
+        '已拒绝连接：保持当前节点，${nextRetryMinutes(single: true)} 分钟后再测';
+    _egressAt[kSingleId] = nextDelayProbeAt(single: true);
     notifyListeners();
   }
 
@@ -3825,7 +3863,7 @@ if (\$p.CommandLine -like '*instances*$instId*') {
     rt.pool
       ..node = 'AUTO'
       ..error = ''
-      ..why = 'AUTO 自动选优（持久模式）：正在逐节点敲门并做 204 确认';
+      ..why = 'AUTO 选优中：敲门 + 204';
     _egressLog(
       'AUTO 已开启（持久模式）：勾选常驻，切页/重启不退出；'
       '启动、周期复核与当前节点失效都会自动切换',
@@ -3866,13 +3904,18 @@ if (\$p.CommandLine -like '*instances*$instId*') {
     final node = rt.pool.node;
     final invalid = node.isEmpty || node == 'AUTO' || rt.pool.error.isNotEmpty;
     final now = DateTime.now().millisecondsSinceEpoch;
+    final min = store.nodeProbeIntervalMin;
     if (invalid) {
-      // 复核本身也会失败（订阅全挂）：给 20 秒冷却，别把内核一秒一压
-      if (now - _autoReviewAt < 20000) return;
+      // 复核本身也会失败（订阅全挂）：给冷却别把内核一秒一压。
+      // 节点有名字（只是被拒绝）时，等用户设的测延迟间隔，不 20 秒反复重试
+      // （用户 2026-12-29 22:06：到时间再重新测延迟）。
+      final waitMs = (node.isEmpty || node == 'AUTO' || min <= 0)
+          ? 20000
+          : min * 60000;
+      if (now - _autoReviewAt < waitMs) return;
       unawaited(autoSwitchSingle(reason: '当前节点失效（${node.isEmpty ? '空' : node}）'));
       return;
     }
-    final min = store.nodeProbeIntervalMin;
     if (min <= 0) return; // 定时任务关着：不周期测延迟
     if (now - _autoReviewAt >= min * 60000) {
       unawaited(autoSwitchSingle(reason: '节点测延迟定时任务（每 $min 分钟，用户设定）'));
@@ -3902,7 +3945,7 @@ if (\$p.CommandLine -like '*instances*$instId*') {
   ) async {
     final nodes = await _singleGroupNodes();
     if (nodes.isEmpty) {
-      rt.pool.error = '当前订阅没有节点，无法自动选优';
+      rt.pool.error = '订阅没有节点';
       notifyListeners();
       return;
     }
@@ -3911,7 +3954,7 @@ if (\$p.CommandLine -like '*instances*$instId*') {
       ..sort((a, b) => delays[a]!.compareTo(delays[b]!));
     if (ordered.isEmpty) {
       rt.pool
-        ..error = '全部节点敲门不通（订阅可能失效），已拒绝连接（不会偷偷直连）'
+        ..error = '全部节点敲门不通，已拒绝连接'
         ..switchReason = 'AUTO：全部敲门失败';
       _egressLog('AUTO（$reason）：整订阅 ${nodes.length} 个节点全部敲门不通');
       notifyListeners();
@@ -4985,7 +5028,7 @@ if (\$p.CommandLine -like '*instances*$instId*') {
       ..region = regionOf(node)
       ..error = ''
       ..why = lockManual
-          ? '手动选择「$node」：AUTO 不会擅自切回，点「自动」才恢复自动选优'
+          ? '手动选择：点「自动」恢复选优'
           : '自动切到「$node」（自动模式未退出）';
     rt.metrics
       ..exitIp = ''
@@ -5583,7 +5626,7 @@ if (\$p.CommandLine -like '*instances*$instId*') {
           // 节点已经不在这个组里了（换了订阅/节点被删）：解除手动锁，回自动
           prefs.manualNode = '';
           await store.save();
-          rt.pool.why = '原来手动选的「$want」已经不在节点列表里了，已回到自动选优';
+          rt.pool.why = '原手动节点不在列表，已回选优';
         } else {
           if (now != want && !prefs.isBlocked(want)) {
             try {
@@ -5752,13 +5795,12 @@ if (\$p.CommandLine -like '*instances*$instId*') {
 
       /// 选这个节点的理由，直接显示在卡片上
       String whyFor(String name) {
-        if (name == pinned) return '手动钉住「$name」';
+        if (name == pinned) return '手动钉住';
         final rank = prefs.rankOf(name);
-        if (rank >= 0) return '优先列表第 ${rank + 1} 位「$name」';
+        if (rank >= 0) return '优先第 ${rank + 1} 位';
         final ms = rt.pool.delays[name] ?? 0;
         final star = prefs.isStarred(name) ? '，星标加权' : '';
-        return '地区池自动选优：「$name」'
-            '${ms > 0 ? '，延迟 ${ms}ms' : ''}$star';
+        return '池内最优${ms > 0 ? ' ${ms}ms' : ''}$star';
       }
 
       /// 出口地区与所选节点地区是否一致。relay（FRONT 这类中转入口）与识别不出地区的
@@ -5795,8 +5837,7 @@ if (\$p.CommandLine -like '*instances*$instId*') {
           final mismatch = !exitMatches(rt, now);
           rt.pool
             ..error = mismatch
-                ? '节点「$now」标称 $want，实际出口是 $code —— 地区不一致（订阅标注或中转导致），'
-                      '端口能用但地区不受控；要固定地区请手动选一个地区一致的节点'
+                ? '「$now」标称 $want，实际 $code：地区不一致，端口可用但地区不受控'
                 : ''
             ..record(now, true);
           if (rt.pool.why.isEmpty || rt.pool.why.contains('正在逐个试')) {
@@ -6072,18 +6113,22 @@ if (\$p.CommandLine -like '*instances*$instId*') {
           _egressLog('$id 全部不通，已切回自检前的「$origNode」');
         } catch (_) {}
       }
-      // 全都不行：报错要能定位到「哪个地区池、试了几个」，不能只说一句「不可用」
+      // 全都不行：报错要能定位到「哪个地区池、试了几个」，不能只说一句「不可用」；
+      // 但**不许停端口**（用户 2026-12-29 22:06）：保持最后一个节点继续跑，
+      // 到用户设的「节点测延迟定时」到点再重新测，测通了自动换过去。
       final poolLabel = inst.pickKind == 'region'
           ? '${regionLabel(inst.pickValue)}池'
           : '这个端口';
       final poolCount = poolCandidates(inst).length;
+      final due = nextDelayProbeAt();
+      final mins = nextRetryMinutes();
       rt.pool
         ..error =
             '$poolLabel里试过 $tried 个节点都不通（候选 $poolCount 个），'
-            '已拒绝连接、不会偷偷直连。请更新订阅或手动换节点'
-        ..why = '已试 $tried 个节点都不通，60 秒后自动重试';
-      _egressLog('$id 无可用节点，试过 $tried 个');
-      _egressAt[id] = DateTime.now().millisecondsSinceEpoch + 60000;
+            '已拒绝连接：保持当前节点，$mins 分钟后再测延迟'
+        ..why = '已试 $tried 个节点都不通，$mins 分钟后再测延迟';
+      _egressLog('$id 无可用节点，试过 $tried 个（保持运行，到点再测）');
+      _egressAt[id] = due;
       notifyListeners();
     } catch (err) {
       runtimeOf(id).pool.error = '检测失败：$err';

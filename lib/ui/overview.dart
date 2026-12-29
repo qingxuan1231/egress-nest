@@ -234,8 +234,7 @@ class _MultiBody extends StatelessWidget {
           : Center(
               child: MphEmptyRow(
                 icon: Icons.show_chart_rounded,
-                title: L.s('端口都没在跑，暂时没有流量'),
-                message: L.s('启动端口后这里开始采样'),
+                title: L.s('端口没跑，暂无流量'),
               ),
             );
       return Card(
@@ -340,19 +339,19 @@ class _MultiBody extends StatelessWidget {
                 // 红字只允许一条：以前这里同时输出「接管没生效…」和
                 // systemProxyWarning 的同一句话，屏幕上就是两行一样的红字。
                 final red = hijacked
-                    ? L.f('接管没生效：系统设置已被{0}改回去', [state.systemOwnerHint])
+                    ? L.f('接管被{0}改回', [state.systemOwnerHint])
                     : null;
                 final String note;
                 if (hijacked) {
                   note = L.s(
-                    '守护进程会每十几秒抢一次；点「重新接管」再试，或先关掉那个客户端的系统代理',
+                    '被守护进程改回，点「重新接管」',
                   );
                 } else if (on && !hasPorts) {
-                  note = L.s('现在没有端口在跑：PAC 里没有任何出口，不会指向死端口；端口起来后才指到它');
+                  note = L.s('没有端口在跑：PAC 不指出口');
                 } else if (effective) {
-                  note = L.s('已接管：系统流量按本应用的 PAC / 端口走');
+                  note = '';
                 } else {
-                  note = L.s('默认不接管：系统代理保持原样，PAC 只提供地址给浏览器插件');
+                  note = '';
                 }
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -385,7 +384,7 @@ class _MultiBody extends StatelessWidget {
                           // 开关必须只表示「接管开着没有」（store.systemTakeover），
                           // 生效与否交给左边「已生效/未生效」标签和红字说明。
                           value: on,
-                          tip: L.s('打开才写系统代理/PAC（至少要有一个端口在跑）；关掉按接管前的备份恢复原值'),
+                          tip: L.s('开才写系统代理/PAC，关掉恢复原值'),
                           onChanged: (want) async {
                             final msg = want
                                 ? await state.takeoverSystem()
@@ -416,8 +415,8 @@ class _MultiBody extends StatelessWidget {
                     if (state.takeoverNote.isNotEmpty)
                       Text(
                         state.takeoverNote == 'stopped'
-                            ? L.s('端口全停，已自动关闭接管并恢复接管前的系统代理设置')
-                            : L.f('端口全停，接管已停用；但恢复原系统设置失败：{0}', [
+                            ? L.s('端口全停，已自动恢复接管前设置')
+                            : L.f('接管已停，恢复原设置失败：{0}', [
                                 state.takeoverNoteDetail,
                               ]),
                         maxLines: 2,
@@ -468,7 +467,7 @@ class _MultiBody extends StatelessWidget {
                     // 这里只说清「这些域名现在被拒绝」，不再吓人说浏览器连不上
                     if (dead.isNotEmpty)
                       Text(
-                        L.f('规则指向的端口已停：{0}。这些域名现在被拒绝、不会直连；启动对应端口即恢复', [
+                        L.f('{0} 未运行，域名被拒', [
                           dead.join('、'),
                         ]),
                         maxLines: 2,
@@ -710,7 +709,7 @@ class _MultiBody extends StatelessWidget {
               width: 42,
               child: Tooltip(
                 message: hasIp
-                    ? L.f('{0}ms（经本端口实测，与端口档案一致）', [
+                    ? L.f('{0}ms', [
                         '${m.latencyMs}',
                       ])
                     : '',
@@ -817,23 +816,8 @@ class _MultiBody extends StatelessWidget {
                   const SizedBox(width: kSpeedGutter),
                 ],
               ),
-              // 用户 2026-12-28：界面必须注明「类型是 IP 数据库标注、仅参考」。
-              // 悬停看完整口径（ip-api、可能误判的原因）。
-              const SizedBox(height: 2),
-              Tooltip(
-                message: L.s(
-                  '出口类型（机房 / 住宅 / 移动网络）来自 IP 数据库标注（ip-api），仅供参考，可能误判：广播 IP、住宅转售、数据库滞后。',
-                ),
-                child: Text(
-                  L.s('出口类型为 IP 数据库标注，仅供参考，可能误判'),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: kTextFaint,
-                    fontSize: MphTextSize.micro,
-                  ),
-                ),
-              ),
+              // 类型口径说明已删（2026-12-29 用户：卡片不写说明文字，只有标签与状态）
+              // 需要完整口径时看 onHover 的详情，不再占一行
               const SizedBox(height: MphSpace.s6),
               // 用户 2026-12-28 04:29 第 4 条：端口速览最多 8 行，第 9 个起卡内滚；
               // 撑满形态下行高按可用高度均分，8 行正好铺满卡，不在卡里留一大片空。
@@ -931,7 +915,7 @@ class _MultiBody extends StatelessWidget {
           icon: state.portRetestRunning
               ? Icons.cancel_outlined
               : Icons.refresh_rounded,
-          tooltip: L.s('逐口经本端口实测出口 IP 与连通性，失败标红、不直连；可中途取消'),
+          tooltip: L.s('逐口实测出口与连通性，可取消'),
           width: 104,
           onTap: () => onGuard(() async {
             if (state.portRetestRunning) {
@@ -944,7 +928,7 @@ class _MultiBody extends StatelessWidget {
         const SizedBox(width: MphSpace.md),
         Tooltip(
           message: L.s(
-            '打开后每个运行端口的真实出口 IP 不许重复：撞了就让没手动锁定的那口换同地区下一个节点',
+            '运行端口出口 IP 不重复，撞了自动换节点',
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
@@ -960,7 +944,7 @@ class _MultiBody extends StatelessWidget {
               MphSwitch(
                 value: state.egressMutex,
                 tip: L.s(
-                  '打开后每个运行端口的真实出口 IP 不许重复：撞了就让没手动锁定的那口换同地区下一个节点',
+                  '运行端口出口 IP 不重复，撞了自动换节点',
                 ),
                 onChanged: (on) => onGuard(() => state.setEgressMutex(on)),
               ),
@@ -1397,7 +1381,7 @@ class _InstanceCard extends StatelessWidget {
               for (final key in keys)
                 MphListRow(
                   title: L.f('{0}池', [regionLabel(key)]),
-                  subtitle: L.f('{0} 个节点 · 自动选延迟最低的', [regions[key]]),
+                  subtitle: L.f('{0} 节点 · 自动挑最快', [regions[key]]),
                   selected: inst.pickKind == 'region' && inst.pickValue == key,
                   onTap: () => Navigator.pop(ctx, 'region:$key'),
                 ),
@@ -1413,7 +1397,7 @@ class _InstanceCard extends StatelessWidget {
               // 否则改过地区池之后再也回不到整条订阅（只能去编辑对话框）。
               MphListRow(
                 title: L.s('整条订阅'),
-                subtitle: L.s('所选订阅的全部节点都进 PROXY，内核自动挑'),
+                subtitle: L.s('全部节点进 PROXY'),
                 selected: inst.pickKind == 'sub',
                 onTap: () => Navigator.pop(ctx, 'sub:'),
               ),
@@ -1519,7 +1503,7 @@ class _InstanceCard extends StatelessWidget {
                   result.resolverIp,
                   result.resolverGeo,
                   result.mismatch
-                      ? L.s(' · 与出口地区不一致，有泄漏风险')
+                      ? L.s(' · 出口不一致，可能泄漏')
                       : L.s(' · 与出口地区一致'),
                 ]);
           toast(
@@ -1579,18 +1563,16 @@ class _InstanceCard extends StatelessWidget {
           ? rt.pool.autoUnlockTo
           : rt.pool.node;
       note = cur.isEmpty || cur == rt.pool.autoUnlockFrom
-          ? L.f('已自动解锁：原节点「{0}」连续 {1} 次不通，正在换同地区节点', [
+          ? L.f('原「{0}」不通 {1} 次，换同地区', [
               rt.pool.autoUnlockFrom,
               '${rt.pool.autoUnlockMiss}',
             ])
-          : L.f('已自动解锁：原节点「{0}」连续 {1} 次不通，现在用「{2}」', [
+          : L.f('原「{0}」不通 {1} 次，已换「{2}」', [
               rt.pool.autoUnlockFrom,
               '${rt.pool.autoUnlockMiss}',
               cur,
             ]);
       noteColor = kWarn;
-    } else if (running && rt.pool.why.isNotEmpty) {
-      note = taiwanSafe(rt.pool.why);
     } else if (inst.usesPool && rt.pool.switchedAt > 0) {
       note = L.f('{0} 自动切换：{1}', [
         _clockText(rt.pool.switchedAt),
@@ -1598,8 +1580,8 @@ class _InstanceCard extends StatelessWidget {
       ]);
     } else if (inst.allowLan) {
       note = inst.lanUser.trim().isEmpty
-          ? L.s('局域网共享已开但没有认证账号：同网段谁都能用')
-          : L.f('局域网共享：本机IP:{0} · 需账号 {1}', [inst.port, inst.lanUser.trim()]);
+          ? L.s('共享未设账号，同网段可直连')
+          : L.f('共享 {0} · 账号 {1}', [inst.port, inst.lanUser.trim()]);
       noteColor = inst.lanUser.trim().isEmpty ? kRed : kIdle;
     }
 
@@ -1714,7 +1696,7 @@ class _InstanceCard extends StatelessWidget {
                         ),
                         child: Tooltip(
                           message: L.s(
-                            '按住拖动：换位置，并按新顺序重排端口号（第一位固定兼容口 7897）',
+                            '拖动换位置并重排端口号（首位固定 7897）',
                           ),
                           child: MouseRegion(
                             cursor: SystemMouseCursors.grab,
@@ -2151,13 +2133,15 @@ class _InstanceCard extends StatelessWidget {
                                   ),
                                 )
                               : Center(
-                                  child: Text(
-                                    running ? L.s('还没有采样') : L.s('启动后显示实时曲线'),
-                                    style: TextStyle(
-                                      color: kTextFaint,
-                                      fontSize: 9,
-                                    ),
-                                  ),
+                                  child: running
+                                      ? Text(
+                                          L.s('还没有采样'),
+                                          style: TextStyle(
+                                            color: kTextFaint,
+                                            fontSize: 9,
+                                          ),
+                                        )
+                                      : const SizedBox.shrink(),
                                 ),
                         ),
                         // 累计（固定 16）
@@ -2376,9 +2360,9 @@ bool _exitRegionMismatch(InstMetrics m) {
 
 String _exitRegionMismatchWhy(InstMetrics m) {
   if (m.exitNode != m.node) {
-    return L.f('出口是「{0}」测出来的，当前选中「{1}」，正在按新节点重测', [m.exitNode, taiwanSafe(m.node)]);
+    return L.f('正在按「{1}」重测', [m.exitNode, taiwanSafe(m.node)]);
   }
-  return L.f('选中的是「{0}」（{1}），出口却在 {2}：点重测，或换一个该地区的节点', [taiwanSafe(m.node), regionLabel(regionOf(m.node)), m.exitCountryCode]);
+  return L.f('选「{0}」却在 {2}，重测或换节点', [taiwanSafe(m.node), regionLabel(regionOf(m.node)), m.exitCountryCode]);
 }
 
 

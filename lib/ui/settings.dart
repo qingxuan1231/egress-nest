@@ -354,9 +354,9 @@ if ($d.ShowDialog() -eq 'OK') { Write-Output $d.FileName }
     final single = state.singleMode;
     // 两套措辞都写全（单口模式说「这个端口」），翻译表里各有一份
     const tplMulti =
-        '托盘：图标悬停显示上下行速率，右键菜单可「启动全部 / 停止全部 / 显示窗口 / 退出」，单击或双击图标同样能把窗口叫回来。\n全局快捷键：Ctrl+Alt+S 启动全部（{0}）、Ctrl+Alt+X 停止全部（{1}）、{2} 显示窗口（{3}）。\n{4}Mica / Acrylic 材质：需要 Win11 DWM 接口，本轮先保留现成自绘标题栏，后续单独接入，不迁移整套 fluent_ui。';
+        '托盘：悬停看速率，右键管启停；Ctrl+Alt+S 启动（{0}）、Ctrl+Alt+X 停止（{1}）、{2} 显示窗口（{3}）。{4}';
     const tplSingle =
-        '托盘：图标悬停显示上下行速率，右键菜单可「启动这个端口 / 停止这个端口 / 显示窗口 / 退出」，单击或双击图标同样能把窗口叫回来。\n全局快捷键：Ctrl+Alt+S 启动这个端口（{0}）、Ctrl+Alt+X 停止这个端口（{1}）、{2} 显示窗口（{3}）。\n{4}Mica / Acrylic 材质：需要 Win11 DWM 接口，本轮先保留现成自绘标题栏，后续单独接入，不迁移整套 fluent_ui。';
+        '托盘：悬停看速率，右键管启停；Ctrl+Alt+S 启动这个端口（{0}）、Ctrl+Alt+X 停止这个端口（{1}）、{2} 显示窗口（{3}）。{4}';
     return Text(
       L.f(
         single ? tplSingle : tplMulti,
@@ -426,7 +426,7 @@ if ($d.ShowDialog() -eq 'OK') { Write-Output $d.FileName }
           storageKey: 'settings.pacHelp',
           title: L.s('PAC 地址规则'),
           child: Text(
-            L.s('单个实例是 /pac/<实例ID>.pac，整体分流用 /pac/all.pac；只监听 127.0.0.1。'),
+            L.s('只监听 127.0.0.1；整站分流用 /pac/all.pac。'),
             style: TextStyle(
               color: kTextFaint,
               fontSize: MphTextSize.micro,
@@ -491,7 +491,7 @@ if ($d.ShowDialog() -eq 'OK') { Write-Output $d.FileName }
                   ),
                   const SizedBox(height: 1),
                   Text(
-                    L.s('内置内核随安装包分发，自动定位，不需要手动指定路径'),
+                    L.s('内置内核随包分发，自动定位'),
                     style: TextStyle(
                       color: kTextFaint,
                       fontSize: MphTextSize.micro,
@@ -563,7 +563,7 @@ if ($d.ShowDialog() -eq 'OK') { Write-Output $d.FileName }
           storageKey: 'settings.kernelCompat',
           title: L.s('更新内核前校验什么 / 兼容策略'),
           child: Text(
-            L.f('① 新内核 `-v` 能跑出版本号；② 用它 `-t` 加载当前实例的 config.yaml，配置语法（mixed-port、external-controller、dns、rules）必须全部通过；③ 配置里必须有 external-controller，否则换完节点选择和出口检测会全部失效。\n任一步失败都不会替换，旧内核原样保留；替换成功时旧内核备份成 bin\\{0}，可随时「回滚内核」。\n影响面：内核大版本变更常见坑是 mixed-port/listeners 字段改名、url-test 组类型大小写、以及 fake-ip 与 TUN 的配合方式，本应用在切换节点时已按大小写不敏感解析组类型，所以换内核后先看「连接」页有没有出网即可。', [KernelUpdate.backupName]),
+            L.f('① `-v` 出版本号；② `-t` 能加载当前 config.yaml；③ 必须有 external-controller。\n任一步失败不替换，旧内核备份成 bin\\{0}。', [KernelUpdate.backupName]),
             style: TextStyle(
               color: kTextFaint,
               fontSize: MphTextSize.micro,
@@ -603,7 +603,7 @@ if ($d.ShowDialog() -eq 'OK') { Write-Output $d.FileName }
           storageKey: 'settings.dataNote',
           title: L.s('系统代理 / TUN 与多端口的区别'),
           child: Text(
-            L.s('系统代理 / TUN 是全局资源，同一时刻只能一个实例接管；多端口用于不同程序走不同出口。端口只监听 127.0.0.1，不对外网开放。'),
+            L.s('系统代理 / TUN 同一时刻只给一个实例；端口只监听 127.0.0.1。'),
             style: TextStyle(
               color: kTextFaint,
               fontSize: MphTextSize.micro,
@@ -621,7 +621,7 @@ if ($d.ShowDialog() -eq 'OK') { Write-Output $d.FileName }
       initiallyOpen: false,
       children: [
         Text(
-          L.s('检查安装位置、卸载项、开机自启、改名前的旧键与旧快捷方式，以及系统代理/PAC 是否还指向本应用已经不在的端口；发现问题就地修正或清掉。只动注册表与旧快捷方式，删不动程序目录，也不碰订阅与配置。'),
+          L.s('只修注册表与旧快捷方式，不动程序目录、订阅与配置。'),
           style: TextStyle(
             color: kTextFaint,
             fontSize: MphTextSize.micro,
@@ -782,8 +782,8 @@ if ($d.ShowDialog() -eq 'OK') { Write-Output $d.FileName }
               const SizedBox(height: 2),
               Text(
                 state.store.runMode == 'service'
-                    ? L.s('服务模式：内核用管理员权限运行，TUN 与系统代理不再受普通权限限制。本工具不安装常驻 Windows 服务（Clash Verge 装的是 clash-verge-service），等价做法是让整个应用提权——点「以管理员身份重启」，UAC 确认一次即可。')
-                    : L.s('用户模式：内核以当前用户权限运行，不弹 UAC；开 TUN 需要管理员，起不来时会如实报错。'),
+                    ? L.s('服务模式＝整个应用提权，不装常驻服务')
+                    : L.s('用户模式＝当前用户权限；TUN 需管理员'),
                 style: TextStyle(
                   color: kTextFaint,
                   fontSize: MphTextSize.micro,
@@ -805,7 +805,7 @@ if ($d.ShowDialog() -eq 'OK') { Write-Output $d.FileName }
         _SwitchRow(
           label: L.s('虚拟网卡（TUN）'),
           hint:
-              L.s('默认关。开启后本机全部流量进内核，但会和 Clash Verge / FlClash 抢 TUN 网卡，同一时刻只能有一个生效。用户模式下建 TUN 需要管理员权限，起不来会在实例卡片上写明原因；服务模式（提权）不受这条限制。'),
+              L.s('开 TUN 需管理员；与其它客户端互斥，只一个生效'),
           value: state.store.tunMode,
           onChanged: (value) async {
             if (value) {
@@ -826,7 +826,7 @@ if ($d.ShowDialog() -eq 'OK') { Write-Output $d.FileName }
         ),
         _SwitchRow(
           label: L.s('DNS 覆写'),
-          hint: L.s('关掉就用内置的阿里/腾讯 DoH；打开后用下面这串自定义解析器（每行一个）。'),
+          hint: L.s('关＝内置 DoH；开＝用下列解析器'),
           value: state.store.dnsOverride,
           onChanged: (value) async {
             await state.saveNetOptions(dnsOverride: value);
@@ -938,7 +938,7 @@ if ($d.ShowDialog() -eq 'OK') { Write-Output $d.FileName }
         ),
         const SizedBox(height: MphSpace.xs),
         Text(
-          L.s('只影响「从哪块网卡出去」，不改分流规则、不影响 PAC / 系统代理；端口档案里另设的网卡优先于这里的默认。'),
+          L.s('只管出口网卡，不改规则与 PAC'),
           style: TextStyle(color: kTextFaint, fontSize: MphTextSize.micro),
         ),
         const SizedBox(height: MphSpace.s6),
@@ -946,7 +946,7 @@ if ($d.ShowDialog() -eq 'OK') { Write-Output $d.FileName }
           children: [
             Expanded(
               child: Text(
-                L.s('节点自动刷新（分钟，0=关；刷新不会改手动选的节点）'),
+                L.s('节点自动刷新（分钟，0=关）'),
                 style: TextStyle(color: kText, fontSize: MphTextSize.body),
               ),
             ),
@@ -981,7 +981,7 @@ if ($d.ShowDialog() -eq 'OK') { Write-Output $d.FileName }
           children: [
             Expanded(
               child: Text(
-                L.s('节点测延迟定时任务（分钟，0=关；另外启动、刷新订阅各测一次，手动切节点按需测）'),
+                L.s('节点测延迟定时（分钟，0=关）'),
                 style: TextStyle(color: kText, fontSize: MphTextSize.body),
               ),
             ),
@@ -1015,7 +1015,7 @@ if ($d.ShowDialog() -eq 'OK') { Write-Output $d.FileName }
         ),
         _SwitchRow(
           label: L.s('静默启动'),
-          hint: L.s('开机自启时不弹主窗口，直接住在托盘里（托盘图标双击可打开）。'),
+          hint: L.s('开机不弹窗口，直接住托盘'),
           value: state.store.silentStart,
           onChanged: (value) async {
             await state.setSilentStart(value);
@@ -1023,7 +1023,7 @@ if ($d.ShowDialog() -eq 'OK') { Write-Output $d.FileName }
           },
         ),
         Text(
-          L.s('上面几项都会写进每个实例的配置，改完需要重启对应端口才生效；不会动你已有的订阅与节点选择。'),
+          L.s('改完需重启对应端口生效'),
           style: TextStyle(
             color: kTextFaint,
             fontSize: MphTextSize.micro,
@@ -1123,7 +1123,7 @@ if ($d.ShowDialog() -eq 'OK') { Write-Output $d.FileName }
           storageKey: 'settings.backupNote',
           title: L.s('备份规则'),
           child: Text(
-            L.s('导出落在数据目录的 export\\ 下；导入前会自动把当前 app.json 备份成 app.backup.json，所以随时能回滚。脱敏版把订阅链接、实例密钥、局域网密码替换成「（已脱敏）」。'),
+            L.s('导入前自动备份 app.backup.json，可回滚'),
             style: TextStyle(
               color: kTextFaint,
               fontSize: MphTextSize.micro,
@@ -1296,7 +1296,7 @@ class _AppearanceCardState extends State<_AppearanceCard> {
             // 说明文字必须能吃剩余宽度：之前是裸 Text，右列一窄就整行溢出
             Expanded(
               child: Text(
-                L.s('切换后全界面立即生效（导航、页内说明、提示与对话框）'),
+                L.s('切换后立即生效'),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
@@ -1429,7 +1429,7 @@ class _ImportDialogState extends State<_ImportDialog> {
               error: _error.isEmpty ? null : _error,
             ),
             Text(
-              L.s('导入会先把当前配置备份成 app.backup.json，随时可回滚'),
+              L.s('导入前自动备份，可回滚'),
               style: TextStyle(color: kTextFaint, fontSize: MphTextSize.micro),
             ),
           ],

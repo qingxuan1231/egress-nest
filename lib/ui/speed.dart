@@ -324,13 +324,7 @@ class _SpeedPageState extends State<_SpeedPage> {
     final delays = _delays;
     // 延迟表：单列表格（节点 / 延迟），行高统一、内部滚动，不再用 Wrap 摊成两列
     final delayBody = delays == null
-        ? Padding(
-            padding: const EdgeInsets.only(top: MphSpace.s6),
-            child: Text(
-              L.s('点右上「测延迟」后，这里按行列出每个节点的毫秒数'),
-              style: TextStyle(color: kTextFaint, fontSize: MphTextSize.micro),
-            ),
-          )
+        ? const SizedBox.shrink()
         : Scrollbar(
             thickness: 6,
             radius: const Radius.circular(3),
@@ -366,8 +360,8 @@ class _SpeedPageState extends State<_SpeedPage> {
             icon: Icons.network_ping_rounded,
             title: L.s('还没测过'),
             message: instances.isEmpty
-                ? L.s('启动端口后再测这个端口的节点延迟')
-                : L.s('点右上「测延迟」后，这里按行列出每个节点的毫秒数'),
+                ? L.s('先启动端口')
+                : '',
           )
         else ...[
           if (wide)
@@ -575,9 +569,6 @@ class _SpeedTestDialogState extends State<_SpeedTestDialog> {
                   icon: Icons.download_rounded,
                   loading: _downloading,
                   enabled: !_downloading,
-                  tooltip: _downloading
-                      ? L.s('正在下载测速文件，等进度条跑完')
-                      : L.s('花 8 秒从这里下一个大文件，算出真实速度'),
                   onTap: _runDownload,
                 ),
                 const SizedBox(width: MphSpace.s10),
@@ -586,7 +577,7 @@ class _SpeedTestDialogState extends State<_SpeedTestDialog> {
                   icon: Icons.network_ping_rounded,
                   loading: _delayRunning,
                   enabled: !_delayRunning,
-                  tooltip: _delayRunning ? L.s('正在挨个连节点，稍等') : L.s('给每个节点发一次请求，标出多少毫秒'),
+                  tooltip: _delayRunning ? L.s('正在挨个连节点，稍等') : L.s('逐节点标毫秒数'),
                   onTap: _runDelay,
                 ),
               ],
@@ -625,8 +616,8 @@ class _SpeedTestDialogState extends State<_SpeedTestDialog> {
                         _error.isNotEmpty
                             ? _error
                             : (_result != null
-                                  ? L.f('下载 {0} / 用时 {1}s，走 127.0.0.1:{2}', [fmtBytes(_result!.bytes), (_result!.ms / 1000).toStringAsFixed(1), widget.inst.port])
-                                  : L.s('点击「下载测速」，流量会经过该实例的端口与当前节点')),
+                                  ? L.f('{0} · {1}s · 端口 {2}', [fmtBytes(_result!.bytes), (_result!.ms / 1000).toStringAsFixed(1), widget.inst.port])
+                                  : ''),
                         style: TextStyle(
                           color: _error.isNotEmpty ? kRed : kTextDim,
                           fontSize: 11,
@@ -639,7 +630,7 @@ class _SpeedTestDialogState extends State<_SpeedTestDialog> {
             ),
             const SizedBox(height: MphSpace.md),
             Text(
-              L.s('节点延迟＝到节点服务器 TCP 敲门（单位 ms，不打站点，与路由器后台同量级）'),
+              L.s('敲门延迟 ms'),
               style: TextStyle(color: kTextDim, fontSize: 11),
             ),
             const SizedBox(height: MphSpace.s6),
