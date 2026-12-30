@@ -1232,7 +1232,11 @@ if ($d.ShowDialog() -eq 'OK') { Write-Output $d.FileName }
     Widget colScroll(Widget child) => Scrollbar(
       thickness: 6,
       radius: const Radius.circular(3),
-      child: MphWheelScroll(step: 40, child: child),
+      child: MphWheelScroll(
+        step: 40,
+        // 右侧留滚动条空槽：不压卡片的右边框
+        child: Padding(padding: const EdgeInsets.only(right: 10), child: child),
+      ),
     );
     final body = LayoutBuilder(
       builder: (context, box) {

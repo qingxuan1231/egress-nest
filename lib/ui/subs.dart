@@ -191,7 +191,14 @@ class _SubsPageState extends State<_SubsPage> {
             child: Scrollbar(
               thickness: 6,
               radius: const Radius.circular(3),
-              child: MphWheelScroll(step: 40, child: listBody),
+              child: MphWheelScroll(
+                step: 40,
+                // 右侧留滚动条空槽：不压卡片右边
+                child: Padding(
+                  padding: const EdgeInsets.only(right: 10),
+                  child: listBody,
+                ),
+              ),
             ),
           )
         else

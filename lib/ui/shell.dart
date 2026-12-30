@@ -306,13 +306,14 @@ class _HomePageState extends State<HomePage> {
                         vertical: MphSpace.xs,
                       ),
                       children: [
-                        for (var i = 0; i < _items.length; i++)
-                          _RailDestination(
-                            item: _items[i],
-                            expanded: _expanded,
-                            selected: _tab == i,
-                            onTap: () => _go(i),
-                          ),
+                        // 一组轨道按钮共用一个滑块：悬停/选中都由同一个背景条滑过去，
+                        // 不再让每个按钮各自亮起熄灭（用户 2026-12-30 要求滑动指示器）
+                        _RailTrack(
+                          expanded: _expanded,
+                          selectedIndex: _tab,
+                          items: _items,
+                          onTap: _go,
+                        ),
                       ],
                     ),
                   ),
@@ -352,9 +353,11 @@ class _HomePageState extends State<HomePage> {
                             selectedIcon: _expanded
                                 ? Icons.keyboard_double_arrow_left_rounded
                                 : Icons.keyboard_double_arrow_right_rounded,
-                            label: L.s('收起'),
-                            labelHant: L.s('收合'),
-                            labelEn: 'Collapse',
+                            // 文案写「点了会怎样」：现在是展开 → 收起；已经收起 → 展开
+                            // （用户 2026-12-30：都已经收起了还写「收起」）
+                            label: _expanded ? L.s('收起') : L.s('展开'),
+                            labelHant: _expanded ? L.s('收合') : L.s('展開'),
+                            labelEn: _expanded ? 'Collapse' : 'Expand',
                           ),
                           expanded: _expanded,
                           selected: false,
@@ -428,7 +431,110 @@ class _NavItem {
       L.t(label, hant: labelHant, en: labelShortEn ?? labelEn);
 }
 
-/// 侧栏导航项（自绘：选中时整块高亮，图标和文字都在块里）
+/// 侧栏导航轨：整组按钮共用唯一一个滑动指示器（Sliding Pill）。
+///
+/// 结构：Stack 里先放一个绝对定位的指示器（在按钮下层），再放按钮列。
+/// 悬停任一按钮 → 指示器平滑滑到它下方（灰渐变）；移出整条轨道 → 滑回当前选中项；
+/// 没有选中项时淡出隐藏。按钮自身不画悬停底色。
+class _RailTrack extends StatefulWidget {
+  const _RailTrack({
+    required this.expanded,
+    required this.selectedIndex,
+    required this.items,
+    required this.onTap,
+  });
+
+  final bool expanded;
+  final int selectedIndex;
+  final List<_NavItem> items;
+  final ValueChanged<int> onTap;
+
+  @override
+  State<_RailTrack> createState() => _RailTrackState();
+}
+
+class _RailTrackState extends State<_RailTrack> {
+  int? _hovered;
+
+  /// 与 web 端 cubic-bezier(0.22, 1, 0.36, 1) 一致的减速曲线
+  static const Curve _curve = Cubic(0.22, 1, 0.36, 1);
+  static const Duration _dur = Duration(milliseconds: 250);
+  static const double _vPad = 1;
+
+  @override
+  Widget build(BuildContext context) {
+    final innerH = widget.expanded ? 36.0 : 50.0;
+    final block = innerH + _vPad * 2;
+    final hasTarget = _hovered != null || widget.selectedIndex >= 0;
+    final target = _hovered ?? widget.selectedIndex;
+    final onSelected = target == widget.selectedIndex;
+    return MouseRegion(
+      onExit: (_) {
+        if (_hovered != null) setState(() => _hovered = null);
+      },
+      child: SizedBox(
+        height: block * widget.items.length,
+        child: Stack(
+          children: [
+            AnimatedPositioned(
+              duration: _dur,
+              curve: _curve,
+              left: 0,
+              right: 0,
+              top: hasTarget ? target * block + _vPad : 0,
+              height: innerH,
+              child: IgnorePointer(
+                child: AnimatedOpacity(
+                  duration: _dur,
+                  curve: _curve,
+                  opacity: hasTarget ? 1 : 0,
+                  child: AnimatedContainer(
+                    duration: _dur,
+                    curve: _curve,
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.centerLeft,
+                        end: Alignment.centerRight,
+                        colors: onSelected
+                            ? [
+                                kAccent.withValues(alpha: 0.18),
+                                kAccent.withValues(alpha: 0.05),
+                              ]
+                            : [kHover, kHover.withValues(alpha: 0.0)],
+                      ),
+                      borderRadius: BorderRadius.circular(MphRadius.md),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            Column(
+              // 必须撑满轨道宽度：不然按钮收缩成图标/文字那点宽，
+              // 只有文字区域能触发悬停（用户 2026-12-30）
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (var i = 0; i < widget.items.length; i++)
+                  MouseRegion(
+                    onEnter: (_) {
+                      if (_hovered != i) setState(() => _hovered = i);
+                    },
+                    child: _RailDestination(
+                      item: widget.items[i],
+                      expanded: widget.expanded,
+                      selected: widget.selectedIndex == i,
+                      onTap: () => widget.onTap(i),
+                    ),
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 侧栏导航项（自绘：图标与文字都落在滑动指示器的色块范围内）
 class _RailDestination extends StatelessWidget {
   const _RailDestination({
     required this.item,
@@ -450,17 +556,12 @@ class _RailDestination extends StatelessWidget {
         onTap: onTap,
         dim: false,
         focusRadius: MphRadius.md,
-        builder: (context, hovered, pressed) => AnimatedContainer(
-          duration: MphMotion.hover,
+        builder: (context, hovered, pressed) => Container(
+          // 背景高亮统一由父级轨道上的滑动指示器（_RailTrack）绘制，
+          // 单个按钮自己不写任何悬停/选中底色，避免各自独立闪烁。
           height: expanded ? 36 : 50,
           padding: EdgeInsets.symmetric(
             horizontal: expanded ? MphSpace.s10 : 0,
-          ),
-          decoration: BoxDecoration(
-            color: selected
-                ? kAccent.withValues(alpha: 0.16)
-                : (hovered ? kHover : Colors.transparent),
-            borderRadius: BorderRadius.circular(MphRadius.md),
           ),
           child: expanded
               ? Row(

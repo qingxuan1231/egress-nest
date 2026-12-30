@@ -87,9 +87,11 @@ class _HoverHitState extends State<_HoverHit> {
             onTap: _activate,
             child: widget.scaleOnPress
                 ? AnimatedScale(
-                    scale: _pressed ? 0.94 : 1.0,
-                    duration: MphMotion.press,
-                    curve: MphMotion.standard,
+                    // 按下/松开的缩放过渡拉长一点、幅度小一点：
+                    // 用户 2026-12-30：90ms 缩一下太生硬
+                    scale: _pressed ? 0.96 : 1.0,
+                    duration: const Duration(milliseconds: 170),
+                    curve: Curves.easeOutCubic,
                     child: child,
                   )
                 : child,
@@ -329,7 +331,10 @@ class _IconAction extends StatelessWidget {
       scaleOnPress: true,
       focusRadius: MphRadius.sm,
       builder: (context, hovered, pressed) => AnimatedContainer(
-        duration: MphMotion.press,
+        // 悬停背景/描边用 200ms 缓出：用户 2026-12-30 反馈 90ms 切换太生硬，
+        // 鼠标扫过时像两种颜色在闪。图标颜色同样跟着缓变（下面 TweenAnimationBuilder）。
+        duration: const Duration(milliseconds: 200),
+        curve: Curves.easeOutCubic,
         constraints: const BoxConstraints(
           minWidth: MphSize.minTouch,
           minHeight: 32,
@@ -352,10 +357,14 @@ class _IconAction extends StatelessWidget {
                       : (pressed ? kLine : Colors.transparent)),
           ),
         ),
-        child: Icon(
-          icon,
-          size: MphIcon.sm,
-          color: enabled ? (hovered ? kAccent : kTextDim) : kTextOff,
+        child: TweenAnimationBuilder<Color?>(
+          tween: ColorTween(
+            end: enabled ? (hovered ? kAccent : kTextDim) : kTextOff,
+          ),
+          duration: const Duration(milliseconds: 200),
+          curve: Curves.easeOutCubic,
+          builder: (context, color, _) =>
+              Icon(icon, size: MphIcon.sm, color: color),
         ),
       ),
     );

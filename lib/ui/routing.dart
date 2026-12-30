@@ -441,9 +441,13 @@ class _SiteRulesCardState extends State<_SiteRulesCard> {
               radius: const Radius.circular(3),
               child: MphWheelScroll(
                 step: 40,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: ruleRows,
+                // 右侧留滚动条空槽：不压行尾按钮
+                child: Padding(
+                  padding: const EdgeInsets.only(right: 10),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: ruleRows,
+                  ),
                 ),
               ),
             ),

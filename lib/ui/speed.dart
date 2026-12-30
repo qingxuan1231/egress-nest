@@ -411,10 +411,16 @@ class _SpeedPageState extends State<_SpeedPage> {
 
     // 九站网站连通性：与总览同款卡片、同九站清单，经当前端口真测。
     // 用户 2026-12-27 实测：测速页以前只有节点延迟和下载测速，没有网站连通。
-    final siteCard = ConstrainedBox(
-      constraints: const BoxConstraints(maxHeight: 268),
-      child: MphWheelScroll(step: 40, child: _SiteProbeCard(state: state)),
-    );
+    // 单端口模式：一个口测所有站点；多端口模式：单站点 × 全部端口
+    final siteCard = state.singleMode
+        ? ConstrainedBox(
+            constraints: const BoxConstraints(maxHeight: 268),
+            child: MphWheelScroll(
+              step: 40,
+              child: _SiteProbeCard(state: state),
+            ),
+          )
+        : _PortSiteProbeCard(state: state);
 
     // 宽屏：下载卡按内容高，延迟卡有数据时吃满剩余高度；没测时两张都按内容高，
     // 页面下半部不再挂一张空卡。

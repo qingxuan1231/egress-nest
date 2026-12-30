@@ -1,5 +1,36 @@
 part of '../ui.dart';
 
+// ---------------------------------------------------------------- 滚动中的 hover
+
+bool _hoverResyncScheduled = false;
+
+/// 滚动更新后下一帧强制重算一次鼠标的 hover 命中。
+/// MouseTracker 只在“帧结束”时按指针最后位置重算；List 快速滚动时行被复用，
+/// 高亮会挂到已经跑到其它位置的行上（用户 08:14：悬浮效果跑到上面去了）。
+/// 滚动时主动补一次 updateAllDevices，让高亮落在指针此刻下方的那一行。
+void _scheduleHoverResync() {
+  if (_hoverResyncScheduled) return;
+  _hoverResyncScheduled = true;
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    _hoverResyncScheduled = false;
+    try {
+      RendererBinding.instance.mouseTracker.updateAllDevices();
+    } catch (_) {
+      // 窗口已销毁/无鼠标设备：忽略
+    }
+  });
+}
+
+Widget _hoverSyncOnScroll(Widget child) {
+  return NotificationListener<ScrollNotification>(
+    onNotification: (n) {
+      if (n is ScrollUpdateNotification) _scheduleHoverResync();
+      return false;
+    },
+    child: child,
+  );
+}
+
 Future<void> showInstanceDialog(
   BuildContext context,
   AppState state, {
@@ -1169,6 +1200,9 @@ class _NodesDialogState extends State<_NodesDialog> {
     }
 
     return Padding(
+      // 关键：每行绑定节点名。不加 key 时 ListView 复用 element，
+      // 快速滚动会把 hover 高亮留在被复用的那一行（用户 08:14 截图）。
+      key: ValueKey('autom:$node'),
       padding: const EdgeInsets.only(left: 20, bottom: 2),
       child: Row(
         children: [
@@ -1571,13 +1605,15 @@ class _NodesDialogState extends State<_NodesDialog> {
                             // AUTO 行现在固定在列表上方；展开的成员太多时自己内滚、不挤死其它组
                             ConstrainedBox(
                               constraints: const BoxConstraints(maxHeight: 200),
-                              child: ListView(
-                                shrinkWrap: true,
-                                padding: EdgeInsets.zero,
-                                children: [
-                                  for (final node in members)
-                                    _autoMemberRow(node),
-                                ],
+                              child: _hoverSyncOnScroll(
+                                ListView(
+                                  shrinkWrap: true,
+                                  padding: EdgeInsets.zero,
+                                  children: [
+                                    for (final node in members)
+                                      _autoMemberRow(node),
+                                  ],
+                                ),
                               ),
                             ),
                         ],
@@ -1631,6 +1667,9 @@ class _NodesDialogState extends State<_NodesDialog> {
                       children: [
                         for (final node in nodes)
                           InkWell(
+                            // 每行的 hover/水波纹绑定到节点名：不然快速滚动时
+                            // ListView 复用 element，高亮会挂在别的行上（用户 08:14）
+                            key: ValueKey('node:${group.name}:$node'),
                             onTap: () => _pick(group, node),
                             // 圆角与条目一致、悬停色与选中底色同色系：
                             // 以前 InkWell 是直角整行 hover + 条目圆角选中底，
@@ -1804,9 +1843,12 @@ class _NodesDialogState extends State<_NodesDialog> {
                     for (var i = 0; i < groups.length; i++)
                       if (!groups[i].isAuto) i,
                   ];
-                  final restList = ListView.builder(
-                    itemCount: restIdx.length,
-                    itemBuilder: (context, index) => buildTile(restIdx[index]),
+                  final restList = _hoverSyncOnScroll(
+                    ListView.builder(
+                      itemCount: restIdx.length,
+                      itemBuilder: (context, index) =>
+                          buildTile(restIdx[index]),
+                    ),
                   );
                   if (autoIdx.isEmpty) return restList;
                   return Column(

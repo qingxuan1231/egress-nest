@@ -3853,6 +3853,9 @@ if (\$p.CommandLine -like '*instances*$instId*') {
     // 站点换了，旧结果全部作废，免得张冠李戴
     siteResults.clear();
     siteResultsAt = 0;
+    portSiteResults.clear();
+    portSiteAt = 0;
+    if (list.every((s) => s.name != portSiteName)) portSiteName = '';
     notifyListeners();
   }
 
@@ -4674,6 +4677,62 @@ if (\$p.CommandLine -like '*instances*$instId*') {
       sitesNextAt = sitesIntervalMin > 0
           ? DateTime.now().millisecondsSinceEpoch + sitesIntervalMin * 60000
           : 0;
+      notifyListeners();
+    }
+  }
+
+  /// 测速页「单站点 × 全部端口」：选中的站点名、各端口结果、正在测、时间戳。
+  /// 挂在 AppState 上，切页回来结果还在（页面 State 会随切页销毁）。
+  String portSiteName = '';
+  bool portSiteProbing = false;
+  int portSiteAt = 0;
+  final Map<int, SiteProbeResult> portSiteResults = {};
+
+  /// 测试注入：假探测（不真打端口）
+  @visibleForTesting
+  Future<SiteProbeResult> Function(int port, SiteProbe site)? portSiteProbeHook;
+
+  /// 选一个站点，经每个正在运行的端口各测一次连通性。
+  /// 全部端口同时开测、不排队分批：每个口各走各的出口，一次只打一个站，
+  /// 不存在「同一节点并发多条 TLS」的假红问题；用户 2026-12-30：结果一批一批出太慢。
+  Future<void> probeSiteOnAllPorts(String siteName) async {
+    if (portSiteProbing) return;
+    final site = sites.where((s) => s.name == siteName).firstOrNull;
+    if (site == null) return;
+    portSiteName = siteName;
+    portSiteProbing = true;
+    portSiteAt = 0;
+    portSiteResults.clear();
+    notifyListeners();
+    try {
+      final running = <int>[
+        for (final inst in scaleInstances)
+          if (runtimeOf(inst.id).running) inst.port,
+      ];
+      final probe =
+          portSiteProbeHook ??
+          (int port, SiteProbe s) =>
+              KernelApi.probeSite(port, s, timeoutMs: 12000);
+      await Future.wait([
+        for (final port in running)
+          () async {
+            try {
+              portSiteResults[port] = await probe(port, site);
+            } catch (err) {
+              portSiteResults[port] = SiteProbeResult(
+                site: site,
+                ok: false,
+                ms: 0,
+                status: 0,
+                error: _errText(err),
+              );
+            }
+            notifyListeners();
+          }(),
+      ]);
+    } finally {
+      portSiteProbing = false;
+      portSiteAt = DateTime.now().millisecondsSinceEpoch;
       notifyListeners();
     }
   }

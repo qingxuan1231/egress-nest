@@ -9,7 +9,6 @@ part of '../ui.dart';
 class _SiteProbeCard extends StatefulWidget {
   const _SiteProbeCard({
     required this.state,
-    this.compact = false,
     this.foldKey = 'overview.sites',
     this.grow = false,
   });
@@ -18,9 +17,6 @@ class _SiteProbeCard extends StatefulWidget {
 
   /// 卡片要铺满被外部给到的高度（卡内滚动）。仪表盘里跟别的卡同一行时用。
   final bool grow;
-
-  /// 窄屏更紧凑（名字短一档，卡片内边距小一点）
-  final bool compact;
 
   /// 折叠记忆的键：单端口页单独一个键，免得被总览的折叠状态带跑
   /// （用户 2026-12-27：单口页「站点连通性」只剩个标题条）
@@ -628,6 +624,178 @@ class _SitesDialogState extends State<_SitesDialog> {
         ),
         FilledButton(onPressed: _save, child: Text(L.s('保存'))),
       ],
+    );
+  }
+}
+
+/// 多端口模式的「站点连通性」：挑一个站点，经每个正在运行的端口各测一次，
+/// 一眼看出这个站点在哪个口通、哪个口不通（总览与测速页共用）。
+/// 站点清单与单端口模式的「所有站点」卡共用，可增删改（自定义站点）。
+class _PortSiteProbeCard extends StatefulWidget {
+  const _PortSiteProbeCard({required this.state, this.grow = false});
+
+  final AppState state;
+
+  /// 卡片铺满外部给到的高度、列表吃满剩余高度（总览三卡同高时用）
+  final bool grow;
+
+  @override
+  State<_PortSiteProbeCard> createState() => _PortSiteProbeCardState();
+}
+
+class _PortSiteProbeCardState extends State<_PortSiteProbeCard> {
+  AppState get state => widget.state;
+
+  String get _selected {
+    final list = state.sites;
+    if (list.isEmpty) return '';
+    if (list.any((s) => s.name == state.portSiteName)) {
+      return state.portSiteName;
+    }
+    return list.first.name;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final sites = state.sites;
+    final selected = _selected;
+    final running = state.scaleInstances
+        .where((inst) => state.runtimeOf(inst.id).running)
+        .toList(growable: false);
+    final busy = state.portSiteProbing;
+    final results = state.portSiteResults;
+    final okCount = results.values.where((r) => r.ok).length;
+
+    Widget rowOf(Instance inst) {
+      final r = results[inst.port];
+      final Color tone;
+      final String value;
+      if (r == null) {
+        tone = busy ? kWarn : kTextFaint;
+        value = busy ? L.s('检测中') : L.s('未测');
+      } else if (r.ok) {
+        tone = kGreen;
+        value = '${r.ms} ms';
+      } else {
+        tone = kRed;
+        value = L.s('不通');
+      }
+      // 紧凑行：不用 MphListRow（它标题字号大、行高下限 38），
+      // 用户 2026-12-30：端口名/延迟字太大、行距太松
+      final row = SizedBox(
+        height: 28,
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                '${inst.name} :${inst.port}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: kText,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ),
+            const SizedBox(width: MphSpace.sm),
+            MphNum.text(
+              value,
+              size: MphTextSize.micro,
+              weight: FontWeight.w600,
+              color: tone,
+            ),
+          ],
+        ),
+      );
+      return (r != null && !r.ok && r.error.isNotEmpty)
+          ? Tooltip(message: r.error, child: row)
+          : row;
+    }
+
+    // 固定 28 行高 + 外层限高取整行：卡片底部不会切出半行
+    Widget buildList({required bool fill}) {
+      if (running.isEmpty) {
+        return MphEmptyRow(icon: Icons.hub_rounded, title: L.s('先启动端口'));
+      }
+      final body = Scrollbar(
+        thickness: 6,
+        radius: const Radius.circular(3),
+        child: MphWheelScroll(
+          step: 28,
+          // 右侧留出滚动条空槽（条宽 6 + 间距 4）：不然滚动条会压在延迟数字上
+          child: Padding(
+            padding: const EdgeInsets.only(right: 10),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [for (final inst in running) rowOf(inst)],
+            ),
+          ),
+        ),
+      );
+      return fill
+          ? body
+          : ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 140),
+              child: body,
+            );
+    }
+
+    final headerRow = Row(
+      children: [
+        Expanded(
+          child: MphSelect<String>(
+            value: selected,
+            dense: true,
+            placeholder: L.s('选择站点'),
+            options: [
+              for (final site in sites) MphOption(site.name, site.name),
+            ],
+            onChanged: (name) {
+              state.portSiteName = name;
+              setState(() {});
+            },
+          ),
+        ),
+        const SizedBox(width: MphSpace.s6),
+        _GhostButton(
+          label: busy ? L.s('检测中…') : L.s('测全部端口'),
+          icon: Icons.wifi_tethering_rounded,
+          width: 116,
+          enabled: running.isNotEmpty && selected.isNotEmpty && !busy,
+          loading: busy,
+          onTap: () => state.probeSiteOnAllPorts(selected),
+        ),
+      ],
+    );
+
+    return _Section(
+      title: L.s('站点连通性'),
+      icon: Icons.language_rounded,
+      count: results.isEmpty
+          ? null
+          : L.f('{0}/{1} 通', [okCount, running.length]),
+      trailing: _IconAction(
+        icon: Icons.tune_rounded,
+        tip: L.s('可增删改站点'),
+        enabled: true,
+        onTap: () => showSitesDialog(context, state),
+      ),
+      grow: widget.grow,
+      children: widget.grow
+          ? [
+              headerRow,
+              const SizedBox(height: MphSpace.s6),
+              Expanded(child: buildList(fill: true)),
+            ]
+          : [
+              headerRow,
+              const SizedBox(height: MphSpace.s6),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxHeight: 160),
+                child: buildList(fill: false),
+              ),
+            ],
     );
   }
 }

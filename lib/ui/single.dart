@@ -763,22 +763,26 @@ class _SingleBodyState extends State<_SingleBody> {
             radius: const Radius.circular(3),
             child: MphWheelScroll(
               step: 40,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (showCurrent) currentRow,
-                  if (showCurrent) const SizedBox(height: 2),
-                  statsStrip,
-                  // 类型口径说明已删（2026-12-29 用户：卡片不写说明文字）
-                  const SizedBox(height: MphSpace.s6),
-                  if (_nodes.isEmpty)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                      child: Center(child: emptyHint),
-                    )
-                  else
-                    ...groupWidgets,
-                ],
+              // 右侧留滚动条空槽：不然滚动条压在行尾按钮/文字上
+              child: Padding(
+                padding: const EdgeInsets.only(right: 10),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (showCurrent) currentRow,
+                    if (showCurrent) const SizedBox(height: 2),
+                    statsStrip,
+                    // 类型口径说明已删（2026-12-29 用户：卡片不写说明文字）
+                    const SizedBox(height: MphSpace.s6),
+                    if (_nodes.isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        child: Center(child: emptyHint),
+                      )
+                    else
+                      ...groupWidgets,
+                  ],
+                ),
               ),
             ),
           ),
@@ -838,7 +842,10 @@ class _SingleBodyState extends State<_SingleBody> {
                     radius: const Radius.circular(3),
                     child: MphWheelScroll(
                       step: 40,
-                      child: aboutBodyOf(grow: false),
+                      child: Padding(
+                        padding: const EdgeInsets.only(right: 10),
+                        child: aboutBodyOf(grow: false),
+                      ),
                     ),
                   );
                 }
@@ -959,18 +966,22 @@ class _SingleBodyState extends State<_SingleBody> {
                     radius: const Radius.circular(3),
                     child: MphWheelScroll(
                       step: 40,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          // 用户 2026-12-28 04:04 第 4 条：右栏三框并列，
-                          // 连接设置 → 启动前清单 → 与多实例的区别，各按内容给高。
-                          settingsCard(170, grow: false),
-                          const SizedBox(height: MphSpace.md),
-                          startGuideCard,
-                          const SizedBox(height: MphSpace.md),
-                          aboutCard(grow: false),
-                        ],
+                      // 右侧留滚动条空槽：卡片的右边框不被滚动条压住
+                      child: Padding(
+                        padding: const EdgeInsets.only(right: 10),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            // 用户 2026-12-28 04:04 第 4 条：右栏三框并列，
+                            // 连接设置 → 启动前清单 → 与多实例的区别，各按内容给高。
+                            settingsCard(170, grow: false),
+                            const SizedBox(height: MphSpace.md),
+                            startGuideCard,
+                            const SizedBox(height: MphSpace.md),
+                            aboutCard(grow: false),
+                          ],
+                        ),
                       ),
                     ),
                   ),

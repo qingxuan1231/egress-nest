@@ -144,26 +144,33 @@ void toast(BuildContext context, String message, {bool error = false}) {
                 color: error ? kErrorBar : kPanelSoft,
                 borderRadius: BorderRadius.circular(MphRadius.lg),
               ),
-              child: Row(
-                children: [
-                  Icon(
-                    error
-                        ? Icons.error_outline_rounded
-                        : Icons.check_circle_outline_rounded,
-                    size: MphIcon.sm,
-                    color: error ? Colors.white : kGreen,
-                  ),
-                  const SizedBox(width: MphSpace.sm),
-                  Expanded(
-                    child: Text(
-                      message,
-                      style: TextStyle(
-                        color: error ? Colors.white : kText,
-                        fontSize: MphTextSize.body,
+              // 必须套一层 Material：root Overlay 下面没有 Material 祖先，
+              // Text 会落到 MaterialApp 的兜底样式（_errorTextStyle：48px 等宽红字 +
+              // 黄色双下划线），就是用户 08:2x 截图里 warning 底下那条黄线。
+              child: Material(
+                color: Colors.transparent,
+                child: Row(
+                  children: [
+                    Icon(
+                      error
+                          ? Icons.error_outline_rounded
+                          : Icons.check_circle_outline_rounded,
+                      size: MphIcon.sm,
+                      color: error ? Colors.white : kGreen,
+                    ),
+                    const SizedBox(width: MphSpace.sm),
+                    Expanded(
+                      child: Text(
+                        message,
+                        style: TextStyle(
+                          color: error ? Colors.white : kText,
+                          fontSize: MphTextSize.body,
+                          decoration: TextDecoration.none,
+                        ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),

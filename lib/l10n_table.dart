@@ -842,6 +842,8 @@ const Map<String, String> kL10nEn = {
   "隐藏": "Hide",
   "点一下展开第一个端口卡片": "Click to expand the first port card",
   "站点连通性用哪个端口测": "Port used for site checks",
+  "测全部端口": "Test all ports",
+  "选择站点": "Pick a site",
 };
 
 /// 简中 → 繁中（只记和简中不同的）
@@ -1694,6 +1696,8 @@ const Map<String, String> kL10nHant = {
   "隐藏": "隱藏",
   "点一下展开第一个端口卡片": "點一下展開第一個端口卡片",
   "站点连通性用哪个端口测": "站點連通性用哪個端口測",
+  "测全部端口": "測全部端口",
+  "选择站点": "選擇站點",
 };
 
 /// 简中模板（带 {0} 占位）→ 英文

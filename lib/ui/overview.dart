@@ -609,11 +609,15 @@ class _MultiBody extends StatelessWidget {
                       child: LayoutBuilder(
                         builder: (context, box) => MphWheelScroll(
                           step: 40,
-                          child: ConstrainedBox(
-                            constraints: BoxConstraints(
-                              minHeight: box.maxHeight,
+                          child: Padding(
+                            // 右侧留滚动条空槽：不然滚动条压在「展开」按钮和开关上
+                            padding: const EdgeInsets.only(right: kSpeedGutter),
+                            child: ConstrainedBox(
+                              constraints: BoxConstraints(
+                                minHeight: box.maxHeight,
+                              ),
+                              child: localBody(),
                             ),
-                            child: localBody(),
                           ),
                         ),
                       ),
@@ -1209,11 +1213,7 @@ class _MultiBody extends StatelessWidget {
                           Expanded(child: portsCardOf(fill: true)),
                           const SizedBox(width: MphSpace.md),
                           Expanded(
-                            child: _SiteProbeCard(
-                              state: state,
-                              compact: true,
-                              grow: true,
-                            ),
+                            child: _PortSiteProbeCard(state: state, grow: true),
                           ),
                         ],
                       ),
@@ -1240,7 +1240,11 @@ class _MultiBody extends StatelessWidget {
                         child: MphWheelScroll(
                           // 一格滚轮 = 一行卡片（两张并排算一行）
                           step: 150,
-                          child: grid,
+                          // 右侧留滚动条空槽：不然滚动条压在右列档案卡的右边（按钮/文字）
+                          child: Padding(
+                            padding: const EdgeInsets.only(right: kSpeedGutter),
+                            child: grid,
+                          ),
                         ),
                       ),
                     ),
@@ -1255,7 +1259,7 @@ class _MultiBody extends StatelessWidget {
 
     // 用户 2026-12-28 03:31 第 6/7 条：
     // 「本地端口」「端口速览」「站点连通性」并列三排各占 1/3；「全局流量」单独一行放下面。
-    Widget siteCard() => _SiteProbeCard(state: state, compact: true);
+    Widget siteCard() => _PortSiteProbeCard(state: state);
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1295,11 +1299,7 @@ class _MultiBody extends StatelessWidget {
                   const SizedBox(width: MphSpace.md),
                   SizedBox(
                     width: one,
-                    child: _SiteProbeCard(
-                      state: state,
-                      compact: true,
-                      grow: true,
-                    ),
+                    child: _PortSiteProbeCard(state: state, grow: true),
                   ),
                 ],
               ),
