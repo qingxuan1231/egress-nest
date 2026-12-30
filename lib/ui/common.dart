@@ -111,41 +111,78 @@ String exitOrgTip(InstMetrics m) {
 
 // ---------------------------------------------------------------- 反馈
 
+OverlayEntry? _toastEntry;
+Timer? _toastTimer;
+
 /// 轻提示：成功是浅底，失败是红底并带图标（错误不只靠颜色，还有图标 + 文案）
+///
+/// 以前用 ScaffoldMessenger.showSnackBar：SnackBar 画在 Scaffold 层，
+/// 上面一盖对话框（编辑端口档案等）就只在对话框底部露一小条红边，
+/// 等于被压在弹窗下面（用户 2026-12-30 07:44 截图）。
+/// 现在直接挂到 root Overlay：不管开没开对话框都在最上层。
 void toast(BuildContext context, String message, {bool error = false}) {
-  final messenger = ScaffoldMessenger.maybeOf(context);
-  if (messenger == null) return;
-  messenger
-    ..clearSnackBars()
-    ..showSnackBar(
-      SnackBar(
-        content: Row(
-          children: [
-            Icon(
-              error
-                  ? Icons.error_outline_rounded
-                  : Icons.check_circle_outline_rounded,
-              size: MphIcon.sm,
-              color: error ? Colors.white : kGreen,
-            ),
-            const SizedBox(width: MphSpace.sm),
-            Expanded(
-              child: Text(
-                message,
-                style: TextStyle(
-                  color: error ? Colors.white : kText,
-                  fontSize: MphTextSize.body,
-                ),
+  final overlay = Overlay.maybeOf(context, rootOverlay: true);
+  if (overlay == null) return;
+  try {
+    _toastEntry?.remove();
+  } catch (_) {}
+  _toastEntry = null;
+  _toastTimer?.cancel();
+  final entry = OverlayEntry(
+    builder: (ctx) {
+      final bottom = MediaQuery.of(ctx).padding.bottom + 28;
+      return Positioned(
+        left: 0,
+        right: 0,
+        bottom: bottom,
+        child: IgnorePointer(
+          child: Center(
+            child: Container(
+              width: 460,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              decoration: BoxDecoration(
+                color: error ? kErrorBar : kPanelSoft,
+                borderRadius: BorderRadius.circular(MphRadius.lg),
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    error
+                        ? Icons.error_outline_rounded
+                        : Icons.check_circle_outline_rounded,
+                    size: MphIcon.sm,
+                    color: error ? Colors.white : kGreen,
+                  ),
+                  const SizedBox(width: MphSpace.sm),
+                  Expanded(
+                    child: Text(
+                      message,
+                      style: TextStyle(
+                        color: error ? Colors.white : kText,
+                        fontSize: MphTextSize.body,
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
-          ],
+          ),
         ),
-        backgroundColor: error ? kErrorBar : kPanelSoft,
-        behavior: SnackBarBehavior.floating,
-        width: 460,
-        duration: const Duration(seconds: 3),
-      ),
-    );
+      );
+    },
+  );
+  overlay.insert(entry);
+  _toastEntry = entry;
+  _toastTimer = Timer(const Duration(seconds: 3), () {
+    if (identical(_toastEntry, entry)) {
+      _toastEntry = null;
+      try {
+        entry.remove();
+      } catch (_) {
+        // Overlay 已经随页面销毁：忽略
+      }
+    }
+  });
 }
 
 /// 把异常翻成人话：去掉 Exception / 类名前缀，常见的网络、端口错误给出可操作的提示

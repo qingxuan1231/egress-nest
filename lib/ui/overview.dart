@@ -1398,11 +1398,21 @@ class _InstanceCard extends StatelessWidget {
   final AppState state;
   final Instance inst;
 
+  /// 「出口IP互斥」只是撞 IP 的提示：端口出口其实是通的、还在出网，
+  /// 不能因为这条红字就把状态徽章写成「无可用节点」（全量原规则口就会这样）。
+  bool get _mutexNoteOnly {
+    final msg = state.runtimeOf(inst.id).pool.error;
+    return msg.startsWith('出口IP互斥') || msg.startsWith('出口 IP 互斥');
+  }
+
   Color get _statusColor {
     final rt = state.runtimeOf(inst.id);
     // 进程活着但一个节点都出不去：不许显示绿色「运行中」，那是骗人
-    if (rt.status == InstStatus.running && rt.pool.error.isNotEmpty)
+    if (rt.status == InstStatus.running &&
+        rt.pool.error.isNotEmpty &&
+        !_mutexNoteOnly) {
       return kRed;
+    }
     return MphPalette.statusColor(switch (rt.status) {
       InstStatus.running => 'running',
       InstStatus.starting => 'starting',
@@ -1414,7 +1424,9 @@ class _InstanceCard extends StatelessWidget {
   /// 状态标签文案：无可用节点时直接写「无可用节点」
   String get _statusLabel {
     final rt = state.runtimeOf(inst.id);
-    if (rt.status == InstStatus.running && rt.pool.error.isNotEmpty) {
+    if (rt.status == InstStatus.running &&
+        rt.pool.error.isNotEmpty &&
+        !_mutexNoteOnly) {
       return L.s('无可用节点');
     }
     return rt.status.label;
@@ -1781,7 +1793,7 @@ class _InstanceCard extends StatelessWidget {
                         icon: busy
                             ? Icons.hourglass_top_rounded
                             : (running
-                                  ? (rt.pool.error.isNotEmpty
+                                  ? (rt.pool.error.isNotEmpty && !_mutexNoteOnly
                                         ? Icons.error_outline_rounded
                                         : Icons.play_circle_outline_rounded)
                                   : (rt.status == InstStatus.error

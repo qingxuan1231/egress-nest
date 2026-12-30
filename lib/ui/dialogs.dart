@@ -1020,6 +1020,13 @@ class _NodesDialogState extends State<_NodesDialog> {
   /// 正在单测的节点名（一行一个，互不影响）
   final Set<String> _measuring = {};
 
+  /// 「自动 · AUTO」那一块的成员节点列表要不要展开（默认收起，状态记进 ui.json；
+  /// 搜索时强制展开，不然搜了却看不到结果）
+  bool _autoMembersOpen = UiPrefs.instance.fold(
+    'dlg.nodes.autoMembers',
+    fallback: false,
+  );
+
   /// 正在批量重测全部节点
   bool _testingAll = false;
 
@@ -1432,6 +1439,7 @@ class _NodesDialogState extends State<_NodesDialog> {
                             )
                             .where((n) => !hideTimeout || !timedOut(n))
                             .toList(growable: false);
+                        final autoOpen = _autoMembersOpen || query.isNotEmpty;
                         return Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
@@ -1449,6 +1457,41 @@ class _NodesDialogState extends State<_NodesDialog> {
                               ),
                               child: Row(
                                 children: [
+                                  // 「自动 · AUTO」这一块可以折叠：点箭头或标题收/放成员列表
+                                  if (members.isNotEmpty)
+                                    Tooltip(
+                                      message: autoOpen ? L.s('收起') : L.s('展开'),
+                                      child: InkWell(
+                                        onTap: () {
+                                          setState(() {
+                                            _autoMembersOpen =
+                                                !_autoMembersOpen;
+                                          });
+                                          UiPrefs.instance.setFold(
+                                            'dlg.nodes.autoMembers',
+                                            _autoMembersOpen,
+                                          );
+                                        },
+                                        borderRadius: BorderRadius.circular(
+                                          MphRadius.sm,
+                                        ),
+                                        child: Padding(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 2,
+                                            vertical: 2,
+                                          ),
+                                          child: AnimatedRotation(
+                                            turns: autoOpen ? 0 : -0.25,
+                                            duration: MphMotion.hover,
+                                            child: Icon(
+                                              Icons.keyboard_arrow_down_rounded,
+                                              size: MphIcon.sm,
+                                              color: kTextFaint,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
                                   Icon(
                                     on
                                         ? Icons.radio_button_checked_rounded
@@ -1458,16 +1501,28 @@ class _NodesDialogState extends State<_NodesDialog> {
                                   ),
                                   const SizedBox(width: MphSpace.s6),
                                   Expanded(
-                                    child: Text(
-                                      L.f('自动 · {0}（{1}，内核挑延迟最低）', [
-                                        group.name,
-                                        group.type,
-                                      ]),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        color: kText,
-                                        fontSize: MphTextSize.body,
+                                    child: GestureDetector(
+                                      behavior: HitTestBehavior.opaque,
+                                      onTap: () {
+                                        setState(() {
+                                          _autoMembersOpen = !_autoMembersOpen;
+                                        });
+                                        UiPrefs.instance.setFold(
+                                          'dlg.nodes.autoMembers',
+                                          _autoMembersOpen,
+                                        );
+                                      },
+                                      child: Text(
+                                        L.f('自动 · {0}（{1}，内核挑延迟最低）', [
+                                          group.name,
+                                          group.type,
+                                        ]),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          color: kText,
+                                          fontSize: MphTextSize.body,
+                                        ),
                                       ),
                                     ),
                                   ),
@@ -1526,7 +1581,8 @@ class _NodesDialogState extends State<_NodesDialog> {
                                 ],
                               ),
                             ),
-                            for (final node in members) _autoMemberRow(node),
+                            if (autoOpen)
+                              for (final node in members) _autoMemberRow(node),
                           ],
                         );
                       }

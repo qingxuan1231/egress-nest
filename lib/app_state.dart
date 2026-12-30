@@ -616,7 +616,10 @@ class AppState extends ChangeNotifier {
       final inst = store.find(rule.instanceId);
       if (inst == null) continue;
       if (!alive.contains(inst.port)) continue;
-      if (runtimeOf(inst.id).pool.error.isNotEmpty) continue;
+      // 「出口IP互斥」只是撞 IP 提示：端口出口是通的，不能当死端口把
+      // PAC 规则删掉（否则全量口一挂互斥提示，它名下的规则全跳过）
+      final err = runtimeOf(inst.id).pool.error;
+      if (err.isNotEmpty && !err.contains('互斥')) continue;
       result.add(PacRoute(rule.domain, inst.port, match: rule.match));
     }
     return result;
