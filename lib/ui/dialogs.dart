@@ -1390,417 +1390,433 @@ class _NodesDialogState extends State<_NodesDialog> {
                     );
                   }
                   final query = _query.toLowerCase();
-                  return ListView.builder(
-                    itemCount: groups.length,
-                    itemBuilder: (context, index) {
-                      final group = groups[index];
-                      // 「隐藏超时节点」只认有结果的超时（-1 一类）；未测和无毫秒的「通」都留着，
-                      // 否则一开这个开关，整个列表会空一片。
-                      bool timedOut(String name) {
-                        final ms = delays[name];
-                        return ms != null && ms < 0 && ms != -2;
+                  // 「自动 · AUTO」组头要固定在上方（不随其它组滚走，用户 08:07），
+                  // 所以把 itemBuilder 抽成 buildTile(index)，下面分「固定行 + 滚动列表」两段。
+                  Widget buildTile(int index) {
+                    final group = groups[index];
+                    // 「隐藏超时节点」只认有结果的超时（-1 一类）；未测和无毫秒的「通」都留着，
+                    // 否则一开这个开关，整个列表会空一片。
+                    bool timedOut(String name) {
+                      final ms = delays[name];
+                      return ms != null && ms < 0 && ms != -2;
+                    }
+
+                    final hideTimeout = widget.state.store.hideTimeoutNodes;
+                    // 自动组（URLTest / Fallback / LoadBalance）不接受手动选节点：
+                    // 对它 PUT 时内核会「静默接受」——只改 AUTO.now，真正生效的
+                    // PROXY 不动，真机上就是「点了选好了、出口一点没变」。
+                    // 所以自动组只显示它现在挑了谁 + 一个「用自动」按钮。
+                    final autoGroup = group.isAuto;
+                    final nodes =
+                        (query.isEmpty
+                                ? group.all
+                                : group.all
+                                      .where(
+                                        (node) =>
+                                            node.toLowerCase().contains(query),
+                                      )
+                                      .toList(growable: false))
+                            .where((node) => node == 'AUTO' || !isFakeRow(node))
+                            .where((node) => !hideTimeout || !timedOut(node))
+                            .toList(growable: false);
+                    if (autoGroup) {
+                      final on = widget.state
+                          .prefsOf(widget.inst.id)
+                          .manualNode
+                          .isEmpty;
+                      // 自动组里的节点也列出来（用户 2026-12-29：别只剩一个「自动」，
+                      // 同地区其它节点全看不见）。这里是只读展示 + 三标 + 单测按钮，
+                      // 点行不切节点——自动组不接受手动选择，内核会静默吃掉。
+                      final members = group.all
+                          .where((n) => n != 'AUTO' && !isFakeRow(n))
+                          .where(
+                            (n) =>
+                                query.isEmpty ||
+                                n.toLowerCase().contains(query),
+                          )
+                          .where((n) => !hideTimeout || !timedOut(n))
+                          .toList(growable: false);
+                      final autoOpen = _autoMembersOpen || query.isNotEmpty;
+                      void toggleAuto() {
+                        if (members.isEmpty) return;
+                        setState(() {
+                          _autoMembersOpen = !_autoMembersOpen;
+                        });
+                        UiPrefs.instance.setFold(
+                          'dlg.nodes.autoMembers',
+                          _autoMembersOpen,
+                        );
                       }
 
-                      final hideTimeout = widget.state.store.hideTimeoutNodes;
-                      // 自动组（URLTest / Fallback / LoadBalance）不接受手动选节点：
-                      // 对它 PUT 时内核会「静默接受」——只改 AUTO.now，真正生效的
-                      // PROXY 不动，真机上就是「点了选好了、出口一点没变」。
-                      // 所以自动组只显示它现在挑了谁 + 一个「用自动」按钮。
-                      final autoGroup = group.isAuto;
-                      final nodes =
-                          (query.isEmpty
-                                  ? group.all
-                                  : group.all
-                                        .where(
-                                          (node) => node.toLowerCase().contains(
-                                            query,
-                                          ),
-                                        )
-                                        .toList(growable: false))
-                              .where(
-                                (node) => node == 'AUTO' || !isFakeRow(node),
-                              )
-                              .where((node) => !hideTimeout || !timedOut(node))
-                              .toList(growable: false);
-                      if (autoGroup) {
-                        final on = widget.state
-                            .prefsOf(widget.inst.id)
-                            .manualNode
-                            .isEmpty;
-                        // 自动组里的节点也列出来（用户 2026-12-29：别只剩一个「自动」，
-                        // 同地区其它节点全看不见）。这里是只读展示 + 三标 + 单测按钮，
-                        // 点行不切节点——自动组不接受手动选择，内核会静默吃掉。
-                        final members = group.all
-                            .where((n) => n != 'AUTO' && !isFakeRow(n))
-                            .where(
-                              (n) =>
-                                  query.isEmpty ||
-                                  n.toLowerCase().contains(query),
-                            )
-                            .where((n) => !hideTimeout || !timedOut(n))
-                            .toList(growable: false);
-                        final autoOpen = _autoMembersOpen || query.isNotEmpty;
-                        return Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Container(
-                              margin: const EdgeInsets.only(bottom: 2),
+                      Widget autoHeader = InkWell(
+                        // 整行都能点（以前只有箭头和标题文字是热区，用户 07:5x 反馈）
+                        onTap: members.isEmpty ? null : toggleAuto,
+                        borderRadius: BorderRadius.circular(MphRadius.sm),
+                        child: Container(
+                          margin: const EdgeInsets.only(bottom: 2),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: MphSpace.sm,
+                            vertical: 6,
+                          ),
+                          decoration: BoxDecoration(
+                            color: on ? kPanelSoft : Colors.transparent,
+                            borderRadius: BorderRadius.circular(MphRadius.sm),
+                          ),
+                          child: Row(
+                            children: [
+                              if (members.isNotEmpty)
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 2,
+                                    vertical: 2,
+                                  ),
+                                  child: AnimatedRotation(
+                                    turns: autoOpen ? 0 : -0.25,
+                                    duration: MphMotion.hover,
+                                    child: Icon(
+                                      Icons.keyboard_arrow_down_rounded,
+                                      size: MphIcon.sm,
+                                      color: kTextFaint,
+                                    ),
+                                  ),
+                                ),
+                              Icon(
+                                on
+                                    ? Icons.radio_button_checked_rounded
+                                    : Icons.radio_button_unchecked_rounded,
+                                size: 15,
+                                color: on ? kGreen : kTextDim,
+                              ),
+                              const SizedBox(width: MphSpace.s6),
+                              Expanded(
+                                child: Text(
+                                  L.f('自动 · {0}（{1}，内核挑延迟最低）', [
+                                    group.name,
+                                    group.type,
+                                  ]),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: kText,
+                                    fontSize: MphTextSize.body,
+                                  ),
+                                ),
+                              ),
+                              if (group.now.isNotEmpty)
+                                Flexible(
+                                  child: Text(
+                                    group.now,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      color: kGreen,
+                                      fontSize: MphTextSize.micro,
+                                    ),
+                                  ),
+                                ),
+                              const SizedBox(width: MphSpace.s6),
+                              TextButton(
+                                onPressed: on
+                                    ? null
+                                    : () async {
+                                        try {
+                                          await widget.state.setAutoMode(
+                                            widget.inst.id,
+                                          );
+                                          if (mounted) {
+                                            setState(() {
+                                              _future = widget.state.proxies(
+                                                widget.inst.id,
+                                              );
+                                            });
+                                          }
+                                        } catch (err) {
+                                          if (mounted) {
+                                            toast(
+                                              this.context,
+                                              friendlyError(err),
+                                              error: true,
+                                            );
+                                          }
+                                        }
+                                      },
+                                style: TextButton.styleFrom(
+                                  minimumSize: const Size(0, 26),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                  ),
+                                  tapTargetSize:
+                                      MaterialTapTargetSize.shrinkWrap,
+                                ),
+                                child: Text(
+                                  on ? L.s('使用中') : L.s('用自动'),
+                                  style: TextStyle(fontSize: MphTextSize.micro),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                      if (members.isNotEmpty) {
+                        autoHeader = Tooltip(
+                          message: autoOpen ? L.s('收起') : L.s('展开'),
+                          child: autoHeader,
+                        );
+                      }
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          autoHeader,
+                          if (autoOpen)
+                            // AUTO 行现在固定在列表上方；展开的成员太多时自己内滚、不挤死其它组
+                            ConstrainedBox(
+                              constraints: const BoxConstraints(maxHeight: 200),
+                              child: ListView(
+                                shrinkWrap: true,
+                                padding: EdgeInsets.zero,
+                                children: [
+                                  for (final node in members)
+                                    _autoMemberRow(node),
+                                ],
+                              ),
+                            ),
+                        ],
+                      );
+                    }
+                    if (nodes.isEmpty) return const SizedBox.shrink();
+                    return ExpansionTile(
+                      // 搜索时强制重建：否则「搜了地区却还是收起的」，
+                      // 用户以为搜不到节点（真机复测踩到过）
+                      key: ValueKey('grp:${group.name}:${query.isNotEmpty}'),
+                      tilePadding: EdgeInsets.zero,
+                      childrenPadding: const EdgeInsets.only(
+                        bottom: MphSpace.s6,
+                      ),
+                      iconColor: kTextDim,
+                      collapsedIconColor: kTextDim,
+                      // 打开对话框就是来选节点的：选择器组默认展开；
+                      // AUTO 那行已经在上面单独显示，不受影响
+                      initiallyExpanded: index <= 1 || query.isNotEmpty,
+                      title: Row(
+                        children: [
+                          Text(
+                            group.name,
+                            style: TextStyle(
+                              color: kText,
+                              fontSize: MphTextSize.body,
+                            ),
+                          ),
+                          const SizedBox(width: MphSpace.s6),
+                          Text(
+                            group.type,
+                            style: TextStyle(
+                              color: kTextDim,
+                              fontSize: MphTextSize.micro,
+                            ),
+                          ),
+                          const SizedBox(width: MphSpace.s6),
+                          Expanded(
+                            child: Text(
+                              group.now,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: kGreen,
+                                fontSize: MphTextSize.micro,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      children: [
+                        for (final node in nodes)
+                          InkWell(
+                            onTap: () => _pick(group, node),
+                            // 圆角与条目一致、悬停色与选中底色同色系：
+                            // 以前 InkWell 是直角整行 hover + 条目圆角选中底，
+                            // 鼠标一进就出现「一块直角 + 一块圆角」的双底色。
+                            borderRadius: BorderRadius.circular(MphRadius.sm),
+                            hoverColor: node == group.now
+                                ? kHoverStrong
+                                : kHover,
+                            child: Container(
                               padding: const EdgeInsets.symmetric(
                                 horizontal: MphSpace.sm,
                                 vertical: 6,
                               ),
                               decoration: BoxDecoration(
-                                color: on ? kPanelSoft : Colors.transparent,
+                                color: node == group.now
+                                    ? kPanelSoft
+                                    : Colors.transparent,
                                 borderRadius: BorderRadius.circular(
                                   MphRadius.sm,
                                 ),
                               ),
                               child: Row(
                                 children: [
-                                  // 「自动 · AUTO」这一块可以折叠：点箭头或标题收/放成员列表
-                                  if (members.isNotEmpty)
-                                    Tooltip(
-                                      message: autoOpen ? L.s('收起') : L.s('展开'),
-                                      child: InkWell(
-                                        onTap: () {
-                                          setState(() {
-                                            _autoMembersOpen =
-                                                !_autoMembersOpen;
-                                          });
-                                          UiPrefs.instance.setFold(
-                                            'dlg.nodes.autoMembers',
-                                            _autoMembersOpen,
-                                          );
-                                        },
-                                        borderRadius: BorderRadius.circular(
-                                          MphRadius.sm,
-                                        ),
-                                        child: Padding(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 2,
-                                            vertical: 2,
-                                          ),
-                                          child: AnimatedRotation(
-                                            turns: autoOpen ? 0 : -0.25,
-                                            duration: MphMotion.hover,
-                                            child: Icon(
-                                              Icons.keyboard_arrow_down_rounded,
-                                              size: MphIcon.sm,
-                                              color: kTextFaint,
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                    ),
                                   Icon(
-                                    on
+                                    node == group.now
                                         ? Icons.radio_button_checked_rounded
                                         : Icons.radio_button_unchecked_rounded,
                                     size: 15,
-                                    color: on ? kGreen : kTextDim,
+                                    color: node == group.now
+                                        ? kGreen
+                                        : kTextDim,
                                   ),
                                   const SizedBox(width: MphSpace.s6),
                                   Expanded(
-                                    child: GestureDetector(
-                                      behavior: HitTestBehavior.opaque,
-                                      onTap: () {
-                                        setState(() {
-                                          _autoMembersOpen = !_autoMembersOpen;
-                                        });
-                                        UiPrefs.instance.setFold(
-                                          'dlg.nodes.autoMembers',
-                                          _autoMembersOpen,
-                                        );
-                                      },
-                                      child: Text(
-                                        L.f('自动 · {0}（{1}，内核挑延迟最低）', [
-                                          group.name,
-                                          group.type,
-                                        ]),
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(
-                                          color: kText,
-                                          fontSize: MphTextSize.body,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                  if (group.now.isNotEmpty)
-                                    Flexible(
-                                      child: Text(
-                                        group.now,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(
-                                          color: kGreen,
-                                          fontSize: MphTextSize.micro,
-                                        ),
-                                      ),
-                                    ),
-                                  const SizedBox(width: MphSpace.s6),
-                                  TextButton(
-                                    onPressed: on
-                                        ? null
-                                        : () async {
-                                            try {
-                                              await widget.state.setAutoMode(
-                                                widget.inst.id,
-                                              );
-                                              if (mounted) {
-                                                setState(() {
-                                                  _future = widget.state
-                                                      .proxies(widget.inst.id);
-                                                });
-                                              }
-                                            } catch (err) {
-                                              if (mounted) {
-                                                toast(
-                                                  this.context,
-                                                  friendlyError(err),
-                                                  error: true,
-                                                );
-                                              }
-                                            }
-                                          },
-                                    style: TextButton.styleFrom(
-                                      minimumSize: const Size(0, 26),
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 8,
-                                      ),
-                                      tapTargetSize:
-                                          MaterialTapTargetSize.shrinkWrap,
-                                    ),
                                     child: Text(
-                                      on ? L.s('使用中') : L.s('用自动'),
+                                      node == 'AUTO'
+                                          ? L.s('自动选择（组内挑延迟最低）')
+                                          : node,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
                                       style: TextStyle(
-                                        fontSize: MphTextSize.micro,
+                                        color: kText,
+                                        fontSize: MphTextSize.body,
                                       ),
                                     ),
                                   ),
-                                ],
-                              ),
-                            ),
-                            if (autoOpen)
-                              for (final node in members) _autoMemberRow(node),
-                          ],
-                        );
-                      }
-                      if (nodes.isEmpty) return const SizedBox.shrink();
-                      return ExpansionTile(
-                        // 搜索时强制重建：否则「搜了地区却还是收起的」，
-                        // 用户以为搜不到节点（真机复测踩到过）
-                        key: ValueKey('grp:${group.name}:${query.isNotEmpty}'),
-                        tilePadding: EdgeInsets.zero,
-                        childrenPadding: const EdgeInsets.only(
-                          bottom: MphSpace.s6,
-                        ),
-                        iconColor: kTextDim,
-                        collapsedIconColor: kTextDim,
-                        // 打开对话框就是来选节点的：选择器组默认展开；
-                        // AUTO 那行已经在上面单独显示，不受影响
-                        initiallyExpanded: index <= 1 || query.isNotEmpty,
-                        title: Row(
-                          children: [
-                            Text(
-                              group.name,
-                              style: TextStyle(
-                                color: kText,
-                                fontSize: MphTextSize.body,
-                              ),
-                            ),
-                            const SizedBox(width: MphSpace.s6),
-                            Text(
-                              group.type,
-                              style: TextStyle(
-                                color: kTextDim,
-                                fontSize: MphTextSize.micro,
-                              ),
-                            ),
-                            const SizedBox(width: MphSpace.s6),
-                            Expanded(
-                              child: Text(
-                                group.now,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  color: kGreen,
-                                  fontSize: MphTextSize.micro,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        children: [
-                          for (final node in nodes)
-                            InkWell(
-                              onTap: () => _pick(group, node),
-                              // 圆角与条目一致、悬停色与选中底色同色系：
-                              // 以前 InkWell 是直角整行 hover + 条目圆角选中底，
-                              // 鼠标一进就出现「一块直角 + 一块圆角」的双底色。
-                              borderRadius: BorderRadius.circular(MphRadius.sm),
-                              hoverColor: node == group.now
-                                  ? kHoverStrong
-                                  : kHover,
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: MphSpace.sm,
-                                  vertical: 6,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: node == group.now
-                                      ? kPanelSoft
-                                      : Colors.transparent,
-                                  borderRadius: BorderRadius.circular(
-                                    MphRadius.sm,
+                                  // 中转入口（FRONT 一类）：能出网，但落地地区由对端决定。
+                                  // 不标出来的话，用户会以为「选了它却出口别处」是 bug。
+                                  if (node != 'AUTO' && isRelayNode(node))
+                                    Tooltip(
+                                      message: L.s(
+                                        '中转入口：能出网，但落地地区由对端决定，出口地区不会跟名字一致',
+                                      ),
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 4,
+                                          vertical: 1,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: kWarn.withValues(alpha: 0.16),
+                                          borderRadius: BorderRadius.circular(
+                                            MphRadius.tag,
+                                          ),
+                                        ),
+                                        child: Text(
+                                          L.s('中转'),
+                                          style: TextStyle(
+                                            color: kWarn,
+                                            fontSize: MphTextSize.micro,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  // 单节点测速结果：颜色点 + 毫秒；超时/未测分开显示
+                                  if (_measuring.contains(node))
+                                    const SizedBox(
+                                      width: 12,
+                                      height: 12,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 1.6,
+                                      ),
+                                    )
+                                  else
+                                    _DelayChip(ms: delays[node]),
+                                  if (node != 'AUTO') ...[
+                                    const SizedBox(width: 2),
+                                    _NodeFlagBtn(
+                                      icon: Icons.push_pin_rounded,
+                                      tip: prefs.pinnedNode == node
+                                          ? L.s('取消钉住')
+                                          : L.s('钉住这个节点（自动切换不动它）'),
+                                      active: prefs.pinnedNode == node,
+                                      onTap: () => _flag(
+                                        () => widget.state.pinNode(
+                                          widget.inst.id,
+                                          node,
+                                        ),
+                                      ),
+                                    ),
+                                    _NodeFlagBtn(
+                                      icon: Icons.star_rounded,
+                                      tip: prefs.isStarred(node)
+                                          ? L.s('取消星标')
+                                          : L.s('星标（评分加权）'),
+                                      active: prefs.isStarred(node),
+                                      onTap: () => _flag(
+                                        () => widget.state.toggleStar(
+                                          widget.inst.id,
+                                          node,
+                                        ),
+                                      ),
+                                    ),
+                                    _NodeFlagBtn(
+                                      icon: Icons.block_rounded,
+                                      tip: prefs.isBlocked(node)
+                                          ? L.s('取消拉黑')
+                                          : L.s('拉黑（永不自动选）'),
+                                      active: prefs.isBlocked(node),
+                                      danger: true,
+                                      onTap: () => _flag(
+                                        () => widget.state.toggleBlock(
+                                          widget.inst.id,
+                                          node,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                  const SizedBox(width: MphSpace.s6),
+                                  // 单个测速按钮：只影响这一行，不会整组失败
+                                  SizedBox(
+                                    width: 26,
+                                    height: 26,
+                                    child: IconButton(
+                                      tooltip: L.s('测这个节点'),
+                                      padding: EdgeInsets.zero,
+                                      iconSize: 14,
+                                      onPressed: () => _measure(node),
+                                      icon: Icon(
+                                        Icons.bolt_rounded,
+                                        size: 14,
+                                        color: _measuring.contains(node)
+                                            ? kTextFaint
+                                            : kAccent,
+                                      ),
+                                    ),
                                   ),
-                                ),
-                                child: Row(
-                                  children: [
-                                    Icon(
-                                      node == group.now
-                                          ? Icons.radio_button_checked_rounded
-                                          : Icons
-                                                .radio_button_unchecked_rounded,
-                                      size: 15,
-                                      color: node == group.now
-                                          ? kGreen
-                                          : kTextDim,
-                                    ),
-                                    const SizedBox(width: MphSpace.s6),
-                                    Expanded(
-                                      child: Text(
-                                        node == 'AUTO'
-                                            ? L.s('自动选择（组内挑延迟最低）')
-                                            : node,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(
-                                          color: kText,
-                                          fontSize: MphTextSize.body,
-                                        ),
-                                      ),
-                                    ),
-                                    // 中转入口（FRONT 一类）：能出网，但落地地区由对端决定。
-                                    // 不标出来的话，用户会以为「选了它却出口别处」是 bug。
-                                    if (node != 'AUTO' && isRelayNode(node))
-                                      Tooltip(
-                                        message: L.s(
-                                          '中转入口：能出网，但落地地区由对端决定，出口地区不会跟名字一致',
-                                        ),
-                                        child: Container(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 4,
-                                            vertical: 1,
-                                          ),
-                                          decoration: BoxDecoration(
-                                            color: kWarn.withValues(
-                                              alpha: 0.16,
-                                            ),
-                                            borderRadius: BorderRadius.circular(
-                                              MphRadius.tag,
-                                            ),
-                                          ),
-                                          child: Text(
-                                            L.s('中转'),
-                                            style: TextStyle(
-                                              color: kWarn,
-                                              fontSize: MphTextSize.micro,
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                    // 单节点测速结果：颜色点 + 毫秒；超时/未测分开显示
-                                    if (_measuring.contains(node))
-                                      const SizedBox(
+                                  if (_switching == '${group.name}/$node')
+                                    const Padding(
+                                      padding: EdgeInsets.only(left: 4),
+                                      child: SizedBox(
                                         width: 12,
                                         height: 12,
                                         child: CircularProgressIndicator(
                                           strokeWidth: 1.6,
                                         ),
-                                      )
-                                    else
-                                      _DelayChip(ms: delays[node]),
-                                    if (node != 'AUTO') ...[
-                                      const SizedBox(width: 2),
-                                      _NodeFlagBtn(
-                                        icon: Icons.push_pin_rounded,
-                                        tip: prefs.pinnedNode == node
-                                            ? L.s('取消钉住')
-                                            : L.s('钉住这个节点（自动切换不动它）'),
-                                        active: prefs.pinnedNode == node,
-                                        onTap: () => _flag(
-                                          () => widget.state.pinNode(
-                                            widget.inst.id,
-                                            node,
-                                          ),
-                                        ),
-                                      ),
-                                      _NodeFlagBtn(
-                                        icon: Icons.star_rounded,
-                                        tip: prefs.isStarred(node)
-                                            ? L.s('取消星标')
-                                            : L.s('星标（评分加权）'),
-                                        active: prefs.isStarred(node),
-                                        onTap: () => _flag(
-                                          () => widget.state.toggleStar(
-                                            widget.inst.id,
-                                            node,
-                                          ),
-                                        ),
-                                      ),
-                                      _NodeFlagBtn(
-                                        icon: Icons.block_rounded,
-                                        tip: prefs.isBlocked(node)
-                                            ? L.s('取消拉黑')
-                                            : L.s('拉黑（永不自动选）'),
-                                        active: prefs.isBlocked(node),
-                                        danger: true,
-                                        onTap: () => _flag(
-                                          () => widget.state.toggleBlock(
-                                            widget.inst.id,
-                                            node,
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                    const SizedBox(width: MphSpace.s6),
-                                    // 单个测速按钮：只影响这一行，不会整组失败
-                                    SizedBox(
-                                      width: 26,
-                                      height: 26,
-                                      child: IconButton(
-                                        tooltip: L.s('测这个节点'),
-                                        padding: EdgeInsets.zero,
-                                        iconSize: 14,
-                                        onPressed: () => _measure(node),
-                                        icon: Icon(
-                                          Icons.bolt_rounded,
-                                          size: 14,
-                                          color: _measuring.contains(node)
-                                              ? kTextFaint
-                                              : kAccent,
-                                        ),
                                       ),
                                     ),
-                                    if (_switching == '${group.name}/$node')
-                                      const Padding(
-                                        padding: EdgeInsets.only(left: 4),
-                                        child: SizedBox(
-                                          width: 12,
-                                          height: 12,
-                                          child: CircularProgressIndicator(
-                                            strokeWidth: 1.6,
-                                          ),
-                                        ),
-                                      ),
-                                  ],
-                                ),
+                                ],
                               ),
                             ),
-                        ],
-                      );
-                    },
+                          ),
+                      ],
+                    );
+                  }
+
+                  final autoIdx = [
+                    for (var i = 0; i < groups.length; i++)
+                      if (groups[i].isAuto) i,
+                  ];
+                  final restIdx = [
+                    for (var i = 0; i < groups.length; i++)
+                      if (!groups[i].isAuto) i,
+                  ];
+                  final restList = ListView.builder(
+                    itemCount: restIdx.length,
+                    itemBuilder: (context, index) => buildTile(restIdx[index]),
+                  );
+                  if (autoIdx.isEmpty) return restList;
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      // 自动 · AUTO 行固定在这里；其它组在下面滚动
+                      for (final i in autoIdx) buildTile(i),
+                      Divider(height: 1, color: kLine),
+                      Expanded(child: restList),
+                    ],
                   );
                 },
               ),
