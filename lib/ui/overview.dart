@@ -721,7 +721,7 @@ class _MultiBody extends StatelessWidget {
                   switch (phase) {
                     PortRowPhase.retestBusy => L.s('重测中…'),
                     PortRowPhase.checking => L.s('检测中…'),
-                    PortRowPhase.hasIp => m.exitIp,
+                    PortRowPhase.hasIp => ipDisplay(m.exitIp),
                     PortRowPhase.failed => L.s('不通'),
                     _ => '—',
                   },
@@ -1478,7 +1478,7 @@ class _InstanceCard extends StatelessWidget {
       // 原规则口：出口由订阅策略组决定，不许标地区、不许绑 MuseIsle（用户定版口径）
       final name = state.store.profiles
           .where((profile) => profile.id == inst.ruleProfileId)
-          .map((profile) => profile.name)
+          .map((profile) => subDisplay(profile.name))
           .join();
       return L.f('原规则 · 出口不固定{0}', [name.isEmpty ? '' : ' · $name']);
     }
@@ -1486,8 +1486,9 @@ class _InstanceCard extends StatelessWidget {
     if (!inst.usesPool) {
       return inst.directOnly
           ? L.s('直连')
-          : (state.store.findProfile(inst.subscription)?.name ??
-                shortenUrl(inst.subscription));
+          : (state.store.findProfile(inst.subscription)?.name != null
+                ? subDisplay(state.store.findProfile(inst.subscription)!.name)
+                : shortenUrl(inst.subscription));
     }
     switch (inst.pickKind) {
       case 'region':
@@ -1497,7 +1498,7 @@ class _InstanceCard extends StatelessWidget {
       default:
         final names = state.store.profiles
             .where((profile) => inst.poolIds.contains(profile.id))
-            .map((profile) => profile.name)
+            .map((profile) => subDisplay(profile.name))
             .join(' + ');
         return names.isEmpty ? L.s('整条订阅') : names;
     }
@@ -1916,7 +1917,7 @@ class _InstanceCard extends StatelessWidget {
                                     metrics.exitChecking
                                         ? L.s('检测中…')
                                         : (metrics.exitIp.isNotEmpty
-                                              ? metrics.exitIp
+                                              ? ipDisplay(metrics.exitIp)
                                               : (metrics.exitIpError.isNotEmpty
                                                     ? L.s('未测出')
                                                     : L.s('未检测'))),
@@ -2422,7 +2423,7 @@ String _poolLineText(Instance inst, InstRuntime rt) {
   final buffer = StringBuffer(L.f('当前 {0}', [node]));
   if (delay != null && delay > 0) buffer.write(' · ${delay}ms');
   if (rt.pool.source.isNotEmpty)
-    buffer.write(L.f(' · 来自 {0}', [rt.pool.source]));
+    buffer.write(L.f(' · 来自 {0}', [subDisplay(rt.pool.source)]));
   return buffer.toString();
 }
 
@@ -2669,7 +2670,7 @@ class _FirstPortInline extends StatelessWidget {
         final ip = m.exitChecking
             ? L.s('检测中…')
             : (m.exitIp.isNotEmpty
-                  ? m.exitIp
+                  ? ipDisplay(m.exitIp)
                   : (m.exitIpError.isNotEmpty ? L.s('未测出') : L.s('未检测')));
         final geo = [
           m.exitCountryCode,

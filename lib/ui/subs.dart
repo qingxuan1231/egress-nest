@@ -665,7 +665,7 @@ class _SubListState extends State<_SubList> {
                   child: SizedBox(
                     height: 38,
                     child: MphListRow(
-                      title: item.name,
+                      title: subDisplay(item.name),
                       // 「使用中」写进副标题：不靠置灰/悬停，任何时候都能看出来
                       subtitle: item.source == current
                           ? L.f('单端口使用中 · {0}', [item.short])

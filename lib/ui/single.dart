@@ -12,7 +12,7 @@ String _exitPlace(InstRuntime rt) {
 
 /// 单端口「出口 IP」格的文案：旗帜 + 国家名 + IP，再缀出口类型（机房 / 住宅 / 移动网络 / 类型未知）
 String _exitWithKind(InstRuntime rt) {
-  final base = '${_exitPlace(rt)} ${rt.metrics.exitIp}'.trim();
+  final base = '${_exitPlace(rt)} ${ipDisplay(rt.metrics.exitIp)}'.trim();
   final kind = exitKindText(rt.metrics);
   return kind.isEmpty ? base : '$base · $kind';
 }
@@ -369,10 +369,18 @@ class _SingleBodyState extends State<_SingleBody> {
             const SizedBox(width: MphSpace.s6),
             Expanded(
               child: Text(
-                state.store.findProfile(state.store.singleSubscription)?.name ??
-                    (state.store.singleSubscription.isEmpty
-                        ? L.s('还没添加订阅')
-                        : shortenUrl(state.store.singleSubscription)),
+                (state.store
+                            .findProfile(state.store.singleSubscription)
+                            ?.name !=
+                        null
+                    ? subDisplay(
+                        state.store
+                            .findProfile(state.store.singleSubscription)!
+                            .name,
+                      )
+                    : (state.store.singleSubscription.isEmpty
+                          ? L.s('还没添加订阅')
+                          : L.s('已选择'))),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(color: kTextDim, fontSize: 11),
@@ -491,7 +499,7 @@ class _SingleBodyState extends State<_SingleBody> {
             ],
             // 停止后不再显示上一次的出口，否则看着像「停了还在跑」
             MphNum.text(
-              !running || exitIp.isEmpty ? '—' : exitIp,
+              !running || exitIp.isEmpty ? '—' : ipDisplay(exitIp),
               size: MphTextSize.num,
               weight: FontWeight.w700,
               color: kText,
@@ -879,11 +887,17 @@ class _SingleBodyState extends State<_SingleBody> {
                   label: L.s('订阅'),
                   value:
                       state.store
-                          .findProfile(state.store.singleSubscription)
-                          ?.name ??
-                      (state.store.singleSubscription.isEmpty
-                          ? L.s('未选择')
-                          : L.s('已选择')),
+                              .findProfile(state.store.singleSubscription)
+                              ?.name !=
+                          null
+                      ? subDisplay(
+                          state.store
+                              .findProfile(state.store.singleSubscription)!
+                              .name,
+                        )
+                      : (state.store.singleSubscription.isEmpty
+                            ? L.s('未选择')
+                            : L.s('已选择')),
                 ),
                 _StatPill(
                   label: L.s('代理端口'),

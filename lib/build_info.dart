@@ -5,10 +5,10 @@
 /// so the shown build time was older than the code actually running.
 library;
 
-const String kBuildVersion = '0.5.70B';
+const String kBuildVersion = '0.5.71';
 
 /// Local build timestamp, empty when the source tree was never stamped.
-const String kBuildTime = '2026-12-30 12:16';
+const String kBuildTime = '2026-12-30 13:39';
 
-const String kBuildNumber = '138';
+const String kBuildNumber = '139';
 

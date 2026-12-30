@@ -96,7 +96,7 @@ String exitKindText(InstMetrics m) {
 /// 出口归属的完整信息（悬停详情用）：ISP / ASN / 类型 / proxy 标记 / 参考说明
 String exitOrgTip(InstMetrics m) {
   final lines = <String>[];
-  if (m.exitIp.isNotEmpty) lines.add('${L.s('出口 IP')}：${m.exitIp}');
+  if (m.exitIp.isNotEmpty) lines.add('${L.s('出口 IP')}：${ipDisplay(m.exitIp)}');
   if (m.exitIsp.isNotEmpty) lines.add('ISP：${m.exitIsp}');
   if (m.exitAsn.isNotEmpty) lines.add('ASN：${m.exitAsn}');
   if (m.exitIp.isNotEmpty) {

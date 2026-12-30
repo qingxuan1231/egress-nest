@@ -1215,7 +1215,7 @@ class _PoolSettingsState extends State<_PoolSettings> {
                         return MphListRow(
                           dense: true,
                           leadingGap: true,
-                          title: '${i + 1}. ${profile.name}',
+                          title: '${i + 1}. ${subDisplay(profile.name)}',
                           subtitle: error.isNotEmpty
                               ? error
                               : L.f('{0} 个节点{1}', [

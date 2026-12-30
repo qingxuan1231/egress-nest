@@ -756,6 +756,41 @@ if ($d.ShowDialog() -eq 'OK') { Write-Output $d.FileName }
       ],
     );
 
+    final privacyCard = _Section(
+      title: L.s('隐私'),
+      icon: Icons.privacy_tip_outlined,
+      foldKey: 'settings.privacy',
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    L.s('出口 IP 打码'),
+                    style: TextStyle(color: kText, fontSize: MphTextSize.body),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    L.s('界面只显示 54.238.*.* 这种；订阅来源名也只留首字'),
+                    style: TextStyle(
+                      color: kTextFaint,
+                      fontSize: MphTextSize.micro,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Switch(
+              value: state.store.maskExitIp,
+              onChanged: (value) => state.setMaskExitIp(value),
+            ),
+          ],
+        ),
+      ],
+    );
+
     // 网络与内核模式：TUN / IPv6 / DNS 覆写 / 节点自动刷新 / 静默启动。
     // 这些都会写进每个实例生成的配置，改完要重启实例才生效（界面明说）。
     final networkCard = _Section(
@@ -1218,6 +1253,8 @@ if ($d.ShowDialog() -eq 'OK') { Write-Output $d.FileName }
         columnGap,
         desktopCard,
         columnGap,
+        privacyCard,
+        columnGap,
         backupCard,
         columnGap,
         dataCard,
@@ -1255,6 +1292,8 @@ if ($d.ShowDialog() -eq 'OK') { Write-Output $d.FileName }
               networkCard,
               columnGap,
               desktopCard,
+              columnGap,
+              privacyCard,
               columnGap,
               backupCard,
               columnGap,

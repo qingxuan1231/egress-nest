@@ -201,7 +201,7 @@ Future<void> showInstanceDialog(
                           children: [
                             for (final profile in state.profiles)
                               _PoolSourceChip(
-                                label: profile.name,
+                                label: subDisplay(profile.name),
                                 count: inScope
                                     .where((n) => n.profileId == profile.id)
                                     .length,
@@ -374,7 +374,7 @@ Future<void> showInstanceDialog(
                               MphOption(
                                 profile.id,
                                 L.f('{0} · {1} 条规则 / {2} 组', [
-                                  profile.name,
+                                  subDisplay(profile.name),
                                   '${profile.ruleCount}',
                                   '${profile.groupCount}',
                                 ]),
@@ -999,7 +999,7 @@ Future<String?> _pickPoolNode(
                               return MphListRow(
                                 title: taiwanSafe(node.name),
                                 subtitle:
-                                    '${regionLabel(node.region)} · ${node.profileName} · ${node.delay > 0 ? '${node.delay}ms' : L.s('未测速')}',
+                                    '${regionLabel(node.region)} · ${subDisplay(node.profileName)} · ${node.delay > 0 ? '${node.delay}ms' : L.s('未测速')}',
                                 selected: active,
                                 onTap: () => Navigator.pop(ctx, node.name),
                               );

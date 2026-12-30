@@ -40,6 +40,34 @@ String _errText(Object err) {
       .trim();
 }
 
+/// 「出口 IP 打码」开关的全局镜像（由 AppState 从 store 同步）：
+/// 界面里所有展示出口 IP / 订阅来源名的地方都经过 [ipDisplay] / [subDisplay]。
+bool gMaskExitIp = false;
+
+/// 界面显示出口 IP 的统一入口：打码开着时 IPv4 只露前两段（54.238.*.*），
+/// IPv6 只露前两组；其他文本原样返回。
+String ipDisplay(String ip) {
+  final raw = ip.trim();
+  if (!gMaskExitIp || raw.isEmpty) return ip;
+  if (raw.contains(':')) {
+    final parts = raw.split(':').where((p) => p.isNotEmpty).toList();
+    if (parts.length <= 2) return raw;
+    return '${parts[0]}:${parts[1]}:*:*';
+  }
+  final parts = raw.split('.');
+  if (parts.length != 4) return raw;
+  return '${parts[0]}.${parts[1]}.*.*';
+}
+
+/// 界面显示「来自哪个订阅」的统一入口：打码开着时只留首字（吹雪云 → 吹***）
+String subDisplay(String name) {
+  final raw = name.trim();
+  if (!gMaskExitIp || raw.isEmpty) return name;
+  final runes = raw.runes.toList();
+  final head = String.fromCharCode(runes.first);
+  return '$head***';
+}
+
 /// 一次 DNS 泄漏自检的结果：解析器地区与出口地区不一致 = 有泄漏风险
 class DnsLeakResult {
   String resolverIp = '';
@@ -747,6 +775,7 @@ class AppState extends ChangeNotifier {
 
   Future<void> init() async {
     await store.load();
+    gMaskExitIp = store.maskExitIp;
     // 提权没提权先测一次：TUN 开关要靠它判断「能不能开」，不能等进设置页才知道
     await refreshElevated();
     // 端口迁移立刻落盘：不然每次启动都会重新判断一次「这还是旧默认」，
@@ -2820,6 +2849,14 @@ class AppState extends ChangeNotifier {
 
   Future<void> setSubUpdateInterval(int minutes) async {
     store.subUpdateMin = minutes.clamp(0, 24 * 60);
+    await store.save();
+    notifyListeners();
+  }
+
+  /// 出口 IP / 订阅来源打码（只影响界面显示，不改任何探测与数据）
+  Future<void> setMaskExitIp(bool on) async {
+    store.maskExitIp = on;
+    gMaskExitIp = on;
     await store.save();
     notifyListeners();
   }

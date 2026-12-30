@@ -844,6 +844,9 @@ const Map<String, String> kL10nEn = {
   "站点连通性用哪个端口测": "Port used for site checks",
   "测全部端口": "Test all ports",
   "选择站点": "Pick a site",
+  "隐私": "Privacy",
+  "出口 IP 打码": "Mask exit IP",
+  "界面只显示 54.238.*.* 这种；订阅来源名也只留首字": "Shows 54.238.*.* in the UI; subscription source names keep only the first character",
 };
 
 /// 简中 → 繁中（只记和简中不同的）
@@ -1698,6 +1701,9 @@ const Map<String, String> kL10nHant = {
   "站点连通性用哪个端口测": "站點連通性用哪個端口測",
   "测全部端口": "測全部端口",
   "选择站点": "選擇站點",
+  "隐私": "隱私",
+  "出口 IP 打码": "出口 IP 打碼",
+  "界面只显示 54.238.*.* 这种；订阅来源名也只留首字": "介面只顯示 54.238.*.* 這種；訂閱來源名也只留首字",
 };
 
 /// 简中模板（带 {0} 占位）→ 英文

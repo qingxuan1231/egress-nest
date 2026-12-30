@@ -76,6 +76,9 @@ class AppStore {
   /// 关窗口时最小化到托盘（默认关：先按用户习惯，需要的人自己开）
   bool minimizeToTray = false;
 
+  /// 出口 IP 打码：开启后界面上的出口 IP 只露前两段（如 54.238.*.*）
+  bool maskExitIp = false;
+
   /// 是否由本应用接管 Windows 系统网络代理（默认关：不碰用户的系统设置）
   bool systemTakeover = false;
 
@@ -376,6 +379,7 @@ class AppStore {
         subUpdateMin = subAuto.toInt();
       }
       minimizeToTray = raw['minimizeToTray'] == true;
+      maskExitIp = raw['maskExitIp'] == true;
       systemTakeover = raw['systemTakeover'] == true;
       takeoverMode = (raw['takeoverMode'] ?? 'pac') == 'port' ? 'port' : 'pac';
       final backup = raw['sysBackup'];
@@ -624,6 +628,7 @@ class AppStore {
       },
       'subUpdateMin': subUpdateMin,
       'minimizeToTray': minimizeToTray,
+      'maskExitIp': maskExitIp,
       'systemTakeover': systemTakeover,
       'takeoverMode': takeoverMode,
       'sysBackup': sysBackup,
