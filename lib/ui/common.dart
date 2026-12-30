@@ -327,7 +327,7 @@ class MphContextArea extends StatelessWidget {
 }
 
 // ---------------------------------------------------------------- 模式切换
-class _ModeSwitch extends StatelessWidget {
+class _ModeSwitch extends StatefulWidget {
   const _ModeSwitch({
     required this.single,
     required this.busy,
@@ -341,42 +341,110 @@ class _ModeSwitch extends StatelessWidget {
   final VoidCallback onSingle;
 
   @override
+  State<_ModeSwitch> createState() => _ModeSwitchState();
+}
+
+/// 整组共用一个滑动指示器（Sliding Pill）：
+/// 轨道里只有一个绝对定位的胶囊色块垫在按钮下层，悬停/选中时平滑滑到目标段，
+/// 移出整条轨道滑回当前选中项；每段自己不再画悬停/选中底色。
+class _ModeSwitchState extends State<_ModeSwitch> {
+  int? _hovered;
+
+  /// 与 web 端 cubic-bezier(0.22, 1, 0.36, 1) 一致的减速曲线
+  static const Curve _curve = Cubic(0.22, 1, 0.36, 1);
+  static const Duration _dur = Duration(milliseconds: 250);
+  static const double _segW = 96;
+  static const double _gap = 2;
+
+  @override
   Widget build(BuildContext context) {
-    // 自己画胶囊：选中块和文字用同一份内边距算出来，文字永远在块里
-    return Container(
-      padding: const EdgeInsets.all(3),
-      decoration: BoxDecoration(
-        color: kPanelSoft,
-        borderRadius: BorderRadius.circular(MphRadius.pill),
-        border: Border.all(color: kLine),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          _ModeSegment(
-            label: L.t('多实例', hant: '多實例', en: 'Multi'),
-            icon: Icons.grid_view_rounded,
-            selected: !single,
-            enabled: !busy,
-            onTap: onMulti,
-          ),
-          const SizedBox(width: 2),
-          _ModeSegment(
-            label: L.t('单端口', hant: '單埠', en: 'Single'),
-            icon: Icons.lens_blur_rounded,
-            selected: single,
-            enabled: !busy,
-            onTap: onSingle,
-          ),
-        ],
+    final selected = widget.single ? 1 : 0;
+    final target = _hovered ?? selected;
+    final onSelected = target == selected;
+    final enabled = !widget.busy;
+    return MouseRegion(
+      onExit: (_) {
+        if (_hovered != null) setState(() => _hovered = null);
+      },
+      child: Container(
+        padding: const EdgeInsets.all(3),
+        decoration: BoxDecoration(
+          color: kPanelSoft,
+          borderRadius: BorderRadius.circular(MphRadius.pill),
+          border: Border.all(color: kLine),
+        ),
+        child: Stack(
+          children: [
+            AnimatedPositioned(
+              duration: _dur,
+              curve: _curve,
+              left: target * (_segW + _gap),
+              top: 0,
+              bottom: 0,
+              width: _segW,
+              child: IgnorePointer(
+                child: AnimatedContainer(
+                  duration: _dur,
+                  curve: _curve,
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.centerLeft,
+                      end: Alignment.centerRight,
+                      colors: onSelected
+                          ? [
+                              kAccent.withValues(alpha: 0.18),
+                              kAccent.withValues(alpha: 0.08),
+                            ]
+                          : [kHover, kHover.withValues(alpha: 0.45)],
+                    ),
+                    borderRadius: BorderRadius.circular(MphRadius.pill),
+                  ),
+                ),
+              ),
+            ),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                MouseRegion(
+                  onEnter: (_) {
+                    if (_hovered != 0) setState(() => _hovered = 0);
+                  },
+                  child: _ModeSegment(
+                    width: _segW,
+                    label: L.t('多实例', hant: '多實例', en: 'Multi'),
+                    icon: Icons.grid_view_rounded,
+                    selected: selected == 0,
+                    enabled: enabled,
+                    onTap: widget.onMulti,
+                  ),
+                ),
+                const SizedBox(width: _gap),
+                MouseRegion(
+                  onEnter: (_) {
+                    if (_hovered != 1) setState(() => _hovered = 1);
+                  },
+                  child: _ModeSegment(
+                    width: _segW,
+                    label: L.t('单端口', hant: '單埠', en: 'Single'),
+                    icon: Icons.lens_blur_rounded,
+                    selected: selected == 1,
+                    enabled: enabled,
+                    onTap: widget.onSingle,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
 }
 
-/// 胶囊里的一段：选中填色 + 文字同色，悬停有底色
+/// 胶囊里的一段：自身不画任何背景，图标/文字颜色随选中与悬停变化
 class _ModeSegment extends StatelessWidget {
   const _ModeSegment({
+    required this.width,
     required this.label,
     required this.icon,
     required this.selected,
@@ -384,6 +452,7 @@ class _ModeSegment extends StatelessWidget {
     required this.onTap,
   });
 
+  final double width;
   final String label;
   final IconData icon;
   final bool selected;
@@ -398,34 +467,27 @@ class _ModeSegment extends StatelessWidget {
       dim: false,
       focusRadius: MphRadius.pill,
       builder: (context, hovered, pressed) {
-        final bg = selected
-            ? kAccent.withValues(alpha: 0.16)
-            : (hovered ? kHover : Colors.transparent);
         final fg = selected ? kAccent : (hovered ? kText : kTextDim);
-        return AnimatedContainer(
-          duration: MphMotion.hover,
-          padding: const EdgeInsets.symmetric(
-            horizontal: MphSpace.md,
-            vertical: 7,
-          ),
-          decoration: BoxDecoration(
-            color: bg,
-            borderRadius: BorderRadius.circular(MphRadius.pill),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, size: 15, color: fg),
-              const SizedBox(width: MphSpace.s6),
-              Text(
-                label,
-                style: TextStyle(
-                  color: fg,
-                  fontSize: MphTextSize.button,
-                  fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+        return SizedBox(
+          width: width,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 7),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, size: 15, color: fg),
+                const SizedBox(width: MphSpace.s6),
+                Text(
+                  label,
+                  style: TextStyle(
+                    color: fg,
+                    fontSize: MphTextSize.button,
+                    fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         );
       },

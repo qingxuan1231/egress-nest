@@ -2,7 +2,9 @@
 # Usage: pwsh -File tool\stamp_build.ps1
 # Writes lib/build_info.dart with pubspec version + current local time.
 param(
-    [string]$ProjectRoot = (Split-Path -Parent $PSScriptRoot)
+    [string]$ProjectRoot = (Split-Path -Parent $PSScriptRoot),
+    # 可选版本后缀（如 0.5.70 的修订版 => -Suffix B，写出 0.5.70B）
+    [string]$Suffix = ''
 )
 
 $ErrorActionPreference = 'Stop'
@@ -22,7 +24,7 @@ $lines = @(
     '/// so the shown build time was older than the code actually running.',
     'library;',
     '',
-    "const String kBuildVersion = '$ver';",
+    "const String kBuildVersion = '$ver$Suffix';",
     '',
     '/// Local build timestamp, empty when the source tree was never stamped.',
     "const String kBuildTime = '$stamp';",
@@ -33,4 +35,4 @@ $lines = @(
 
 $outPath = Join-Path $ProjectRoot 'lib\build_info.dart'
 Set-Content -LiteralPath $outPath -Value $lines -Encoding utf8
-Write-Output "build_info.dart -> v$ver+$build @ $stamp"
+Write-Output "build_info.dart -> v$ver$Suffix+$build @ $stamp"
