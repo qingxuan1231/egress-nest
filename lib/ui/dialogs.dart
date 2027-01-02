@@ -806,7 +806,7 @@ Future<void> showInstanceDialog(
                     if (ctx.mounted) {
                       toast(
                         ctx,
-                        err is StateError ? err.message : err.toString(),
+                        L.err(err is StateError ? err.message : err.toString()),
                         error: true,
                       );
                     }
@@ -1090,7 +1090,7 @@ class _NodesDialogState extends State<_NodesDialog> {
       if (mounted) {
         toast(
           context,
-          err is StateError ? err.message : err.toString(),
+          L.err(err is StateError ? err.message : err.toString()),
           error: true,
         );
       }
@@ -1131,7 +1131,7 @@ class _NodesDialogState extends State<_NodesDialog> {
       if (mounted) {
         toast(
           context,
-          err is StateError ? err.message : err.toString(),
+          L.err(err is StateError ? err.message : err.toString()),
           error: true,
         );
       }
@@ -1162,7 +1162,7 @@ class _NodesDialogState extends State<_NodesDialog> {
       if (mounted) {
         toast(
           context,
-          err is StateError ? err.message : err.toString(),
+          L.err(err is StateError ? err.message : err.toString()),
           error: true,
         );
       }
@@ -1181,7 +1181,7 @@ class _NodesDialogState extends State<_NodesDialog> {
       if (mounted) {
         toast(
           context,
-          err is StateError ? err.message : err.toString(),
+          L.err(err is StateError ? err.message : err.toString()),
           error: true,
         );
       }
@@ -1271,7 +1271,7 @@ class _NodesDialogState extends State<_NodesDialog> {
     final rt = widget.state.runtimeOf(widget.inst.id);
     final delays = rt.pool.delays;
     final prefs = widget.state.prefsOf(widget.inst.id);
-    final why = taiwanSafe(rt.pool.why);
+    final why = taiwanSafe(L.err(rt.pool.why));
     return AlertDialog(
       title: Text(
         L.f('{0} · 节点', [widget.inst.name]),
@@ -1411,7 +1411,7 @@ class _NodesDialogState extends State<_NodesDialog> {
                       kind: MphStateKind.error,
                       compact: true,
                       title: L.s('读取节点失败'),
-                      message: '${snapshot.error}',
+                      message: L.err('${snapshot.error}'),
                     );
                   }
                   final groups = snapshot.data ?? const <ProxyGroup>[];

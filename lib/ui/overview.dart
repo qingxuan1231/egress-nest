@@ -48,7 +48,7 @@ class _OverviewState extends State<_Overview> {
       if (mounted) {
         toast(
           context,
-          err is StateError ? err.message : err.toString(),
+          L.err(err is StateError ? err.message : err.toString()),
           error: true,
         );
       }
@@ -714,7 +714,7 @@ class _MultiBody extends StatelessWidget {
                   PortRowPhase.retestBusy => L.s('正在经本端口实测出口 IP'),
                   PortRowPhase.checking => L.s('正在检测出口 IP'),
                   PortRowPhase.hasIp => exitOrgTip(m),
-                  PortRowPhase.failed => m.exitIpError,
+                  PortRowPhase.failed => L.err(m.exitIpError),
                   _ => L.s('还没检测出口 IP'),
                 },
                 child: Text(
@@ -1357,7 +1357,11 @@ class _PortDropZoneState extends State<_PortDropZone> {
       if (mounted) toast(context, msg);
     } catch (err) {
       if (mounted) {
-        toast(context, err is StateError ? err.message : '$err', error: true);
+        toast(
+          context,
+          L.err(err is StateError ? err.message : '$err'),
+          error: true,
+        );
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -1398,11 +1402,13 @@ class _InstanceCard extends StatelessWidget {
   final AppState state;
   final Instance inst;
 
-  /// 「出口IP互斥」只是撞 IP 的提示：端口出口其实是通的、还在出网，
-  /// 不能因为这条红字就把状态徽章写成「无可用节点」（全量原规则口就会这样）。
-  bool get _mutexNoteOnly {
+  /// 「出口IP互斥」只是撞 IP 的提示、「检测受限」只是探针地址被限频：
+  /// 这两种都不能说明端口没节点可用，不能把状态徽章写成「无可用节点」。
+  bool get _softNoteOnly {
     final msg = state.runtimeOf(inst.id).pool.error;
-    return msg.startsWith('出口IP互斥') || msg.startsWith('出口 IP 互斥');
+    return msg.startsWith('出口IP互斥') ||
+        msg.startsWith('出口 IP 互斥') ||
+        msg.startsWith('检测受限');
   }
 
   Color get _statusColor {
@@ -1410,7 +1416,7 @@ class _InstanceCard extends StatelessWidget {
     // 进程活着但一个节点都出不去：不许显示绿色「运行中」，那是骗人
     if (rt.status == InstStatus.running &&
         rt.pool.error.isNotEmpty &&
-        !_mutexNoteOnly) {
+        !_softNoteOnly) {
       return kRed;
     }
     return MphPalette.statusColor(switch (rt.status) {
@@ -1426,7 +1432,7 @@ class _InstanceCard extends StatelessWidget {
     final rt = state.runtimeOf(inst.id);
     if (rt.status == InstStatus.running &&
         rt.pool.error.isNotEmpty &&
-        !_mutexNoteOnly) {
+        !_softNoteOnly) {
       return L.s('无可用节点');
     }
     return rt.status.label;
@@ -1442,7 +1448,7 @@ class _InstanceCard extends StatelessWidget {
       if (context.mounted) {
         toast(
           context,
-          err is StateError ? err.message : err.toString(),
+          L.err(err is StateError ? err.message : err.toString()),
           error: true,
         );
       }
@@ -1648,7 +1654,7 @@ class _InstanceCard extends StatelessWidget {
           final result = await state.checkDnsLeak(inst.id);
           if (!context.mounted) return;
           final text = result.error.isNotEmpty
-              ? L.f('自检失败：{0}', [result.error])
+              ? L.f('自检失败：{0}', [L.err(result.error)])
               : L.f('DNS 解析器 {0}（{1}）{2}', [
                   result.resolverIp,
                   result.resolverGeo,
@@ -1663,7 +1669,7 @@ class _InstanceCard extends StatelessWidget {
           if (context.mounted) {
             toast(
               context,
-              err is StateError ? err.message : '$err',
+              L.err(err is StateError ? err.message : '$err'),
               error: true,
             );
           }
@@ -1698,11 +1704,11 @@ class _InstanceCard extends StatelessWidget {
     var note = '';
     var noteColor = kTextFaint;
     if (rt.error.isNotEmpty) {
-      note = rt.error;
+      note = L.err(rt.error);
       noteColor = kRed;
     } else if (rt.pool.error.isNotEmpty) {
-      note = rt.pool.error;
-      noteColor = kRed;
+      note = L.err(rt.pool.error);
+      noteColor = rt.pool.error.startsWith('检测受限') ? kWarn : kRed;
     } else if (busy) {
       note = L.s('内核启动中…');
     } else if (running && rt.pool.autoUnlockFrom.isNotEmpty) {
@@ -1725,7 +1731,7 @@ class _InstanceCard extends StatelessWidget {
     } else if (inst.usesPool && rt.pool.switchedAt > 0) {
       note = L.f('{0} 自动切换：{1}', [
         _clockText(rt.pool.switchedAt),
-        taiwanSafe(rt.pool.switchReason),
+        taiwanSafe(L.err(rt.pool.switchReason)),
       ]);
     } else if (inst.allowLan) {
       note = inst.lanUser.trim().isEmpty
@@ -1794,7 +1800,7 @@ class _InstanceCard extends StatelessWidget {
                         icon: busy
                             ? Icons.hourglass_top_rounded
                             : (running
-                                  ? (rt.pool.error.isNotEmpty && !_mutexNoteOnly
+                                  ? (rt.pool.error.isNotEmpty && !_softNoteOnly
                                         ? Icons.error_outline_rounded
                                         : Icons.play_circle_outline_rounded)
                                   : (rt.status == InstStatus.error
@@ -1978,7 +1984,7 @@ class _InstanceCard extends StatelessWidget {
                                     const SizedBox(width: MphSpace.s6),
                                     Expanded(
                                       child: Text(
-                                        metrics.exitIpError,
+                                        L.err(metrics.exitIpError),
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
                                         style: TextStyle(
@@ -2182,7 +2188,12 @@ class _InstanceCard extends StatelessWidget {
                                                   style: TextStyle(
                                                     color:
                                                         rt.pool.error.isNotEmpty
-                                                        ? kRed
+                                                        ? (rt.pool.error
+                                                                  .startsWith(
+                                                                    '检测受限',
+                                                                  )
+                                                              ? kWarn
+                                                              : kRed)
                                                         : kTextDim,
                                                     fontSize: MphTextSize.micro,
                                                   ),
@@ -2307,28 +2318,44 @@ class _InstanceCard extends StatelessWidget {
                                       : const SizedBox.shrink(),
                                 ),
                         ),
-                        // 累计（固定 16）
+                        // 累计流量 + 累计启动时长（固定 16）
                         SizedBox(
                           height: 16,
                           child: Row(
                             children: [
-                              MphNum.text(
-                                L.f('累计 ↑ {0}   ↓ {1}', [
-                                  fmtBytes(metrics.totalUp),
-                                  fmtBytes(metrics.totalDown),
-                                ]),
-                                size: MphTextSize.micro,
-                                weight: FontWeight.w400,
-                                color: kTextFaint,
-                              ),
-                              const Spacer(),
-                              Text(
-                                running && hasHist ? L.s('近 90s') : '',
-                                style: TextStyle(
+                              Expanded(
+                                child: MphNum.text(
+                                  L.f('累计 ↑ {0}   ↓ {1}', [
+                                    fmtBytes(metrics.totalUp),
+                                    fmtBytes(metrics.totalDown),
+                                  ]),
+                                  maxLines: 1,
+                                  size: MphTextSize.micro,
+                                  weight: FontWeight.w400,
                                   color: kTextFaint,
-                                  fontSize: 9,
                                 ),
                               ),
+                              const SizedBox(width: 4),
+                              Text(
+                                L.f('累计启动 {0}', [
+                                  fmtUptime(state.runTotalMsOf(inst.id)),
+                                ]),
+                                maxLines: 1,
+                                style: TextStyle(
+                                  color: kTextFaint,
+                                  fontSize: MphTextSize.micro,
+                                ),
+                              ),
+                              if (running && hasHist) ...[
+                                const SizedBox(width: 6),
+                                Text(
+                                  L.s('近 90s'),
+                                  style: TextStyle(
+                                    color: kTextFaint,
+                                    fontSize: 9,
+                                  ),
+                                ),
+                              ],
                             ],
                           ),
                         ),

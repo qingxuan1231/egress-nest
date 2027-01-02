@@ -409,7 +409,7 @@ class _SingleBodyState extends State<_SingleBody> {
                 const SizedBox(width: MphSpace.s6),
                 Expanded(
                   child: Text(
-                    state.singleRuleNote,
+                    L.err(state.singleRuleNote),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
@@ -464,7 +464,7 @@ class _SingleBodyState extends State<_SingleBody> {
         ],
         if (rt.error.isNotEmpty) ...[
           const SizedBox(height: MphSpace.sm),
-          _InlineError(text: rt.error),
+          _InlineError(text: L.err(rt.error)),
         ],
         const SizedBox(height: MphSpace.md),
         _CopyRow(
@@ -915,7 +915,7 @@ class _SingleBodyState extends State<_SingleBody> {
             if (state.singleRuleNote.isNotEmpty) ...[
               const SizedBox(height: MphSpace.md),
               Text(
-                state.singleRuleNote,
+                L.err(state.singleRuleNote),
                 maxLines: 3,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(

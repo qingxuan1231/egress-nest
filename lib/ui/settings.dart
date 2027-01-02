@@ -328,7 +328,11 @@ if ($d.ShowDialog() -eq 'OK') { Write-Output $d.FileName }
       }
     } catch (err) {
       if (context.mounted) {
-        toast(context, err is StateError ? err.message : '$err', error: true);
+        toast(
+          context,
+          L.err(err is StateError ? err.message : '$err'),
+          error: true,
+        );
       }
     }
   }
@@ -374,7 +378,7 @@ if ($d.ShowDialog() -eq 'OK') { Write-Output $d.FileName }
       if (mounted) {
         toast(
           context,
-          err is StateError ? err.message : err.toString(),
+          L.err(err is StateError ? err.message : err.toString()),
           error: true,
         );
       }
@@ -592,7 +596,7 @@ if ($d.ShowDialog() -eq 'OK') { Write-Output $d.FileName }
                   if (context.mounted) {
                     toast(
                       context,
-                      err is StateError ? err.message : '$err',
+                      L.err(err is StateError ? err.message : '$err'),
                       error: true,
                     );
                   }
@@ -1148,7 +1152,7 @@ if ($d.ShowDialog() -eq 'OK') { Write-Output $d.FileName }
                   if (context.mounted) {
                     toast(
                       context,
-                      err is StateError ? err.message : '$err',
+                      L.err(err is StateError ? err.message : '$err'),
                       error: true,
                     );
                   }
@@ -1167,7 +1171,7 @@ if ($d.ShowDialog() -eq 'OK') { Write-Output $d.FileName }
                   if (context.mounted) {
                     toast(
                       context,
-                      err is StateError ? err.message : '$err',
+                      L.err(err is StateError ? err.message : '$err'),
                       error: true,
                     );
                   }
@@ -1200,7 +1204,7 @@ if ($d.ShowDialog() -eq 'OK') { Write-Output $d.FileName }
                   if (context.mounted) {
                     toast(
                       context,
-                      err is StateError ? err.message : '$err',
+                      L.err(err is StateError ? err.message : '$err'),
                       error: true,
                     );
                   }
@@ -1406,6 +1410,7 @@ class _AppearanceCardState extends State<_AppearanceCard> {
                   MphOption('zh', '简体中文'),
                   MphOption('zh-hant', '繁體中文'),
                   MphOption('en', 'English'),
+                  MphOption('ja', '日本語'),
                 ],
                 onChanged: (value) => state.setLanguage(value),
               ),
@@ -1507,7 +1512,7 @@ class _ImportDialogState extends State<_ImportDialog> {
       if (mounted) {
         setState(() {
           _busy = false;
-          _error = err is StateError ? err.message : '$err';
+          _error = L.err(err is StateError ? err.message : '$err');
         });
       }
     }

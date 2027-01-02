@@ -28,6 +28,31 @@ Future<int> tcpKnock(String host, int port, {int timeoutMs = 2500}) async {
   }
 }
 
+/// 一次 204 探测结果。[limited] 表示失败原因全部是探针地址被限频/停用，
+/// 不能据此判定节点或端口不通，更不能把节点写进 dead 名单。
+class ProbeOutcome {
+  const ProbeOutcome({required this.ok, this.limited = false});
+
+  final bool ok;
+  final bool limited;
+}
+
+/// 从还没试过的探针地址里选下一个：优先没被停用的；全被停用时也按顺序试一个
+/// （不能因为旧地址还在停用期就 0 次尝试直接判端口不通）。
+String? nextProbeUrl(
+  List<String> urls,
+  Set<String> tried,
+  bool Function(String host) blocked,
+) {
+  final remaining = urls.where((url) => !tried.contains(url)).toList();
+  if (remaining.isEmpty) return null;
+  String hostOf(String url) => Uri.tryParse(url)?.host ?? url;
+  for (final url in remaining) {
+    if (!blocked(hostOf(url))) return url;
+  }
+  return remaining.first;
+}
+
 /// 探针限频器（用户 2026-12-28 00:13 要求「探针太频繁会被站点限制」）。
 ///
 /// 三条硬口径：

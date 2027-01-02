@@ -107,7 +107,10 @@ class _SubsPageState extends State<_SubsPage> {
                   onAction: () => setState(() => _query = ''),
                 )
               : MphGrid(
-                  maxColumns: 3,
+                  // 宽屏不再卡死 3 列把卡片拉成超宽：列数随内容区宽度增加，
+                  // 每张卡保持在 ~340–420 宽（用户 2027-01-02 超宽屏实测）。
+                  maxColumns: 8,
+                  equalHeight: true,
                   children: [
                     for (final item in items)
                       MphContextArea(
@@ -276,9 +279,7 @@ class _SubCardState extends State<_SubCard> {
     final onUseSingle = widget.onUseSingle;
     final onRemove = widget.onRemove;
     final onEdit = widget.onEdit;
-    final updated = item.updatedAt == 0
-        ? L.s('还没更新过')
-        : L.f('上次更新 {0}', [fmtAgo(item.updatedAt)]);
+    // 「上次更新 Xs 前」用 MphLive 包起来：tick 每秒推进一次，\n    // 否则页面只在其他状态变化时才重建，计时会停住然后一下跳好几秒。\n
     // 节点池那边为什么用不上这条订阅（没本地副本 / 去重后 0 节点 / 解析失败）：
     // 更新失败时不能用「旧文件还在」糊过去，必须在卡片上写明原因。
     final poolError = widget.state.pool.sources
@@ -289,7 +290,7 @@ class _SubCardState extends State<_SubCard> {
         ? item.lastError
         : (poolError ?? '');
     // 原因走 l10n：库里的已知文案在英文/繁中界面能翻出来，未知的照原样显示
-    final reason = rawReason.isEmpty ? '' : L.s(rawReason);
+    final reason = rawReason.isEmpty ? '' : L.err(L.s(rawReason));
     return MouseRegion(
       onEnter: (_) => setState(() => _hovered = true),
       onExit: (_) => setState(() => _hovered = false),
@@ -306,91 +307,99 @@ class _SubCardState extends State<_SubCard> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                children: [
-                  Container(
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(
-                      color: kPanelSoft,
-                      borderRadius: BorderRadius.circular(MphRadius.lg),
+              SizedBox(
+                height: 60,
+                child: Row(
+                  children: [
+                    Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        color: kPanelSoft,
+                        borderRadius: BorderRadius.circular(MphRadius.lg),
+                      ),
+                      child: Icon(
+                        item.isRemote
+                            ? Icons.cloud_download_rounded
+                            : Icons.description_rounded,
+                        size: MphIcon.md,
+                        color: kAccent,
+                      ),
                     ),
-                    child: Icon(
-                      item.isRemote
-                          ? Icons.cloud_download_rounded
-                          : Icons.description_rounded,
-                      size: MphIcon.md,
-                      color: kAccent,
-                    ),
-                  ),
-                  const SizedBox(width: MphSpace.md),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          item.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.titleMedium,
-                        ),
-                        const SizedBox(height: MphSpace.xs),
-                        Wrap(
-                          spacing: MphSpace.s6,
-                          runSpacing: MphSpace.xs,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          children: [
-                            if (usingSingle)
-                              _Tag(
-                                text: L.s('单口使用中'),
-                                color: kGreen,
-                                icon: Icons.bolt_rounded,
-                              ),
-                            if (usedByInstances.isNotEmpty)
-                              _Tag(
-                                text: L.f('{0} 个实例', [usedByInstances.length]),
-                                color: kAccent,
-                                icon: Icons.dns_outlined,
-                              ),
-                            Text(
-                              item.short,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(color: kTextFaint, fontSize: 11),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                  // 删除只在鼠标扫到这张卡时才出现，平时不跟卡片标题抢视线，
-                  // 也不会和整卡悬停反馈叠在一起闪
-                  AnimatedOpacity(
-                    duration: MphMotion.hover,
-                    opacity: _hovered ? 1 : 0,
-                    child: IgnorePointer(
-                      ignoring: !_hovered,
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
+                    const SizedBox(width: MphSpace.md),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          _IconAction(
-                            icon: Icons.edit_outlined,
-                            tip: L.s('编辑'),
-                            enabled: !busy,
-                            onTap: onEdit,
+                          Text(
+                            item.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.titleMedium,
                           ),
-                          const SizedBox(width: MphSpace.xs),
-                          _IconAction(
-                            icon: Icons.delete_outline_rounded,
-                            tip: L.s('删除'),
-                            enabled: !busy,
-                            onTap: onRemove,
+                          const SizedBox(height: MphSpace.xs),
+                          Wrap(
+                            spacing: MphSpace.s6,
+                            runSpacing: MphSpace.xs,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              if (usingSingle)
+                                _Tag(
+                                  text: L.s('单口使用中'),
+                                  color: kGreen,
+                                  icon: Icons.bolt_rounded,
+                                ),
+                              if (usedByInstances.isNotEmpty)
+                                _Tag(
+                                  text: L.f('{0} 个实例', [
+                                    usedByInstances.length,
+                                  ]),
+                                  color: kAccent,
+                                  icon: Icons.dns_outlined,
+                                ),
+                              Text(
+                                item.short,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: kTextFaint,
+                                  fontSize: 11,
+                                ),
+                              ),
+                            ],
                           ),
                         ],
                       ),
                     ),
-                  ),
-                ],
+                    // 删除只在鼠标扫到这张卡时才出现，平时不跟卡片标题抢视线，
+                    // 也不会和整卡悬停反馈叠在一起闪
+                    AnimatedOpacity(
+                      duration: MphMotion.hover,
+                      opacity: _hovered ? 1 : 0,
+                      child: IgnorePointer(
+                        ignoring: !_hovered,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            _IconAction(
+                              icon: Icons.edit_outlined,
+                              tip: L.s('编辑'),
+                              enabled: !busy,
+                              onTap: onEdit,
+                            ),
+                            const SizedBox(width: MphSpace.xs),
+                            _IconAction(
+                              icon: Icons.delete_outline_rounded,
+                              tip: L.s('删除'),
+                              enabled: !busy,
+                              onTap: onRemove,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
               if (busy) ...[
                 const SizedBox(height: MphSpace.md),
@@ -465,19 +474,25 @@ class _SubCardState extends State<_SubCard> {
                         ],
                       ),
               ),
-              const SizedBox(height: MphSpace.md),
-              LayoutBuilder(
-                builder: (context, box) {
+              const Spacer(),
+              const SizedBox(height: MphSpace.sm),
+              Builder(
+                builder: (context) {
                   final meta = Wrap(
                     spacing: MphSpace.md,
                     runSpacing: MphSpace.xs,
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      MphNum.text(
-                        updated,
-                        size: 10,
-                        weight: FontWeight.w400,
-                        color: kTextFaint,
+                      ValueListenableBuilder<int>(
+                        valueListenable: widget.state.clock,
+                        builder: (context, _, _) => MphNum.text(
+                          item.updatedAt == 0
+                              ? L.s('还没更新过')
+                              : L.f('上次更新 {0}', [fmtAgo(item.updatedAt)]),
+                          size: 10,
+                          weight: FontWeight.w400,
+                          color: kTextFaint,
+                        ),
                       ),
                       MphNum.text(
                         item.size > 0 ? fmtBytes(item.size) : '—',
@@ -494,9 +509,9 @@ class _SubCardState extends State<_SubCard> {
                       ),
                     ],
                   );
-                  final actions = Wrap(
+                  final buttons = Wrap(
                     spacing: MphSpace.sm,
-                    runSpacing: MphSpace.sm,
+                    runSpacing: MphSpace.xs,
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       _GhostButton(
@@ -512,58 +527,47 @@ class _SubCardState extends State<_SubCard> {
                         enabled: !busy && !usingSingle,
                         onTap: onUseSingle,
                       ),
-                      // 自动更新间隔：单条订阅自己的设置，失败不影响已有节点
-                      PopupMenuButton<int>(
-                        tooltip: L.s('自动更新间隔'),
-                        padding: EdgeInsets.zero,
-                        position: PopupMenuPosition.under,
-                        onSelected: (mins) =>
-                            widget.state.setProfileAutoUpdate(item.id, mins),
-                        itemBuilder: (context) => [
-                          PopupMenuItem(value: 0, child: Text(L.s('自动更新：关'))),
-                          PopupMenuItem(value: 60, child: Text(L.s('每 1 小时'))),
-                          PopupMenuItem(value: 360, child: Text(L.s('每 6 小时'))),
-                          PopupMenuItem(
-                            value: 1440,
-                            child: Text(L.s('每 24 小时')),
-                          ),
-                        ],
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              Icons.schedule_rounded,
-                              size: 12,
-                              color: kTextDim,
-                            ),
-                            const SizedBox(width: 3),
-                            Text(
-                              item.autoUpdateMin <= 0
-                                  ? L.s('自动更新：关')
-                                  : L.f('每 {0} 分', [item.autoUpdateMin]),
-                              style: TextStyle(color: kTextDim, fontSize: 11),
-                            ),
-                          ],
-                        ),
-                      ),
                     ],
                   );
-                  // 卡片窄的时候按钮换到第二行，避免文字和按钮挤在一行溢出
-                  if (box.maxWidth < 430) {
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                  // 自动更新间隔：单条订阅自己的设置，失败不影响已有节点。
+                  // 单独占一行，所有卡片结构一致，按钮/文字才能横向对齐。
+                  final autoUpdate = PopupMenuButton<int>(
+                    tooltip: L.s('自动更新间隔'),
+                    padding: EdgeInsets.zero,
+                    position: PopupMenuPosition.under,
+                    onSelected: (mins) =>
+                        widget.state.setProfileAutoUpdate(item.id, mins),
+                    itemBuilder: (context) => [
+                      PopupMenuItem(value: 0, child: Text(L.s('自动更新：关'))),
+                      PopupMenuItem(value: 60, child: Text(L.s('每 1 小时'))),
+                      PopupMenuItem(value: 360, child: Text(L.s('每 6 小时'))),
+                      PopupMenuItem(value: 1440, child: Text(L.s('每 24 小时'))),
+                    ],
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
-                        meta,
-                        const SizedBox(height: MphSpace.sm),
-                        Align(alignment: Alignment.centerRight, child: actions),
+                        Icon(Icons.schedule_rounded, size: 12, color: kTextDim),
+                        const SizedBox(width: 3),
+                        Text(
+                          item.autoUpdateMin <= 0
+                              ? L.s('自动更新：关')
+                              : L.f('每 {0} 分', [item.autoUpdateMin]),
+                          style: TextStyle(color: kTextDim, fontSize: 11),
+                        ),
                       ],
-                    );
-                  }
-                  return Row(
+                    ),
+                  );
+                  // 统一上下排布：卡片宽度随网格变化，固定上下排才能让
+                  // MphGrid.equalHeight 的 IntrinsicHeight 算出同行等高；
+                  // 这里不能用 LayoutBuilder（不支持 intrinsic，会直接报错）。
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Expanded(child: meta),
-                      const SizedBox(width: MphSpace.md),
-                      actions,
+                      meta,
+                      const SizedBox(height: MphSpace.sm),
+                      buttons,
+                      const SizedBox(height: 6),
+                      autoUpdate,
                     ],
                   );
                 },
@@ -756,7 +760,7 @@ class _EditSubDialogState extends State<_EditSubDialog> {
       if (mounted) {
         setState(() {
           _busy = false;
-          _error = err is StateError ? err.message : err.toString();
+          _error = L.err(err is StateError ? err.message : err.toString());
         });
       }
     }
@@ -852,7 +856,7 @@ class _AddSubDialogState extends State<_AddSubDialog> {
       if (mounted) {
         setState(() {
           _busy = false;
-          _error = err is StateError ? err.message : err.toString();
+          _error = L.err(err is StateError ? err.message : err.toString());
         });
       }
     }

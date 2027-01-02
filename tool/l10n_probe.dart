@@ -51,11 +51,16 @@ void main() {
   }
   final missEn = <String>[];
   final missHant = <String>[];
+  final missJa = <String>[];
   for (final k in keys.keys) {
     if (!kL10nEn.containsKey(k) && !kL10nEnTpl.containsKey(k)) missEn.add(k);
-    if (!kL10nHant.containsKey(k) && !kL10nHantTpl.containsKey(k)) missHant.add(k);
+    if (!kL10nHant.containsKey(k) && !kL10nHantTpl.containsKey(k))
+      missHant.add(k);
+    if (!kL10nJa.containsKey(k) && !kL10nJaTpl.containsKey(k)) missJa.add(k);
   }
-  stdout.writeln('keys=${keys.length} missEn=${missEn.length} missHant=${missHant.length}');
+  stdout.writeln(
+    'keys=${keys.length} missEn=${missEn.length} missHant=${missHant.length} missJa=${missJa.length}',
+  );
   for (final k in missEn) {
     stdout.writeln('EN  MISS ${keys[k]} :: $k');
   }
@@ -63,5 +68,8 @@ void main() {
     if (missEn.contains(k)) continue;
     stdout.writeln('HANT MISS ${keys[k]} :: $k');
   }
+  for (final k in missJa) {
+    if (missEn.contains(k) || missHant.contains(k)) continue;
+    stdout.writeln('JA   MISS ${keys[k]} :: $k');
+  }
 }
-

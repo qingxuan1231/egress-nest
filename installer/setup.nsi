@@ -5,7 +5,7 @@ Unicode true
 !include "LogicLib.nsh"
 
 !define APP_NAME "EgressNest"
-!define APP_VERSION "0.5.71"
+!define APP_VERSION "0.5.73"
 !define APP_EXE "egress_nest.exe"
 !define REG_INST "Software\EgressNest"
 !define REG_UNINST "Software\Microsoft\Windows\CurrentVersion\Uninstall\EgressNest"

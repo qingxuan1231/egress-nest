@@ -79,6 +79,9 @@ class AppStore {
   /// 出口 IP 打码：开启后界面上的出口 IP 只露前两段（如 54.238.*.*）
   bool maskExitIp = false;
 
+  /// 每个端口档案本次启动的累计运行时长（毫秒；key = instance id，停口/重开应用即归零）
+  final Map<String, int> runTotalMs = {};
+
   /// 是否由本应用接管 Windows 系统网络代理（默认关：不碰用户的系统设置）
   bool systemTakeover = false;
 
@@ -234,7 +237,7 @@ class AppStore {
   /// 静默启动：开机/自启时不弹主窗口，直接缩到托盘
   bool silentStart = false;
 
-  /// 界面语言：zh（简中）/ zh-hant（繁中）/ en（English）
+  /// 界面语言：zh（简中）/ zh-hant（繁中）/ en（English）/ ja（日本語）
   String language = 'zh';
 
   String get stateFile => p.join(dataDir, 'app.json');
@@ -380,6 +383,16 @@ class AppStore {
       }
       minimizeToTray = raw['minimizeToTray'] == true;
       maskExitIp = raw['maskExitIp'] == true;
+      final runTotals = raw['runTotalMs'];
+      if (runTotals is Map) {
+        runTotalMs.clear();
+        for (final entry in runTotals.entries) {
+          final value = entry.value;
+          if (value is num && value >= 0) {
+            runTotalMs['${entry.key}'] = value.toInt();
+          }
+        }
+      }
       systemTakeover = raw['systemTakeover'] == true;
       takeoverMode = (raw['takeoverMode'] ?? 'pac') == 'port' ? 'port' : 'pac';
       final backup = raw['sysBackup'];
@@ -454,7 +467,9 @@ class AppStore {
       }
       silentStart = raw['silentStart'] == true;
       final lang = raw['language'];
-      language = (lang == 'en' || lang == 'zh-hant') ? lang as String : 'zh';
+      language = (lang == 'en' || lang == 'zh-hant' || lang == 'ja')
+          ? lang as String
+          : 'zh';
       final single = raw['single'];
       if (single is Map<String, dynamic>) {
         singleSubscription = (single['subscription'] ?? '') as String;
@@ -605,7 +620,19 @@ class AppStore {
     }
   }
 
-  Future<void> save() async {
+  Future<void> _saveChain = Future<void>.value();
+  int _saveSeq = 0;
+
+  /// 所有落盘串行执行：后台累计时长、切模式、各页保存可能同时调用 save()，
+  /// 以前都抢同一个 app.json.tmp，rename 时找不到文件直接抛
+  /// PathNotFoundException（用户 2027-01-02 切模式实测）。
+  Future<void> save() {
+    final next = _saveChain.then((_) => _writeState());
+    _saveChain = next.then<void>((_) {}, onError: (Object _, StackTrace __) {});
+    return next;
+  }
+
+  Future<void> _writeState() async {
     final dir = Directory(dataDir);
     if (!dir.existsSync()) dir.createSync(recursive: true);
     final payload = {
@@ -629,6 +656,7 @@ class AppStore {
       'subUpdateMin': subUpdateMin,
       'minimizeToTray': minimizeToTray,
       'maskExitIp': maskExitIp,
+      'runTotalMs': runTotalMs,
       'systemTakeover': systemTakeover,
       'takeoverMode': takeoverMode,
       'sysBackup': sysBackup,
@@ -676,11 +704,19 @@ class AppStore {
         'sites': sites,
       },
     };
-    final tmp = File('$stateFile.tmp');
+    // 每次用独立临时名，即使有残留/并发也不会互相覆盖；成功后原子替换。
+    final tmp = File('$stateFile.tmp.$pid.${_saveSeq++}');
     await tmp.writeAsString(
       const JsonEncoder.withIndent('  ').convert(payload),
     );
-    await tmp.rename(stateFile);
+    try {
+      await tmp.rename(stateFile);
+    } catch (_) {
+      try {
+        if (tmp.existsSync()) tmp.deleteSync();
+      } catch (_) {}
+      rethrow;
+    }
   }
 
   Instance? find(String id) {

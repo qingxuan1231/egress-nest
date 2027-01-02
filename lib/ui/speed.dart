@@ -78,12 +78,13 @@ class _SpeedPageState extends State<_SpeedPage> {
       if (!mounted) return;
       setState(() {
         _result = result;
-        _error = result.error;
+        _error = L.err(result.error);
       });
     } catch (err) {
       if (mounted) {
         setState(
-          () => _error = err is StateError ? err.message : err.toString(),
+          () =>
+              _error = L.err(err is StateError ? err.message : err.toString()),
         );
       }
     } finally {
@@ -105,7 +106,8 @@ class _SpeedPageState extends State<_SpeedPage> {
     } catch (err) {
       if (mounted) {
         setState(
-          () => _error = err is StateError ? err.message : err.toString(),
+          () =>
+              _error = L.err(err is StateError ? err.message : err.toString()),
         );
       }
     } finally {
@@ -528,12 +530,13 @@ class _SpeedTestDialogState extends State<_SpeedTestDialog> {
       if (!mounted) return;
       setState(() {
         _result = result;
-        _error = result.error;
+        _error = L.err(result.error);
       });
     } catch (err) {
       if (mounted) {
         setState(
-          () => _error = err is StateError ? err.message : err.toString(),
+          () =>
+              _error = L.err(err is StateError ? err.message : err.toString()),
         );
       }
     } finally {
@@ -552,7 +555,8 @@ class _SpeedTestDialogState extends State<_SpeedTestDialog> {
     } catch (err) {
       if (mounted) {
         setState(
-          () => _error = err is StateError ? err.message : err.toString(),
+          () =>
+              _error = L.err(err is StateError ? err.message : err.toString()),
         );
       }
     } finally {

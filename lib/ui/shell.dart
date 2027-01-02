@@ -355,8 +355,8 @@ class _HomePageState extends State<HomePage> {
                                 : Icons.keyboard_double_arrow_right_rounded,
                             // 文案写「点了会怎样」：现在是展开 → 收起；已经收起 → 展开
                             // （用户 2026-12-30：都已经收起了还写「收起」）
-                            label: _expanded ? L.s('收起') : L.s('展开'),
-                            labelHant: _expanded ? L.s('收合') : L.s('展開'),
+                            label: _expanded ? '收起' : '展开',
+                            labelHant: _expanded ? '收合' : '展開',
                             labelEn: _expanded ? 'Collapse' : 'Expand',
                           ),
                           expanded: _expanded,

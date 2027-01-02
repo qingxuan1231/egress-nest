@@ -38,6 +38,19 @@ String fmtAgo(int millis) {
   return L.f('{0}h 前', [seconds ~/ 3600]);
 }
 
+/// 累计运行时长：天/小时/分/秒按最大两项显示，避免卡片里文字过长。
+String fmtUptime(int ms) {
+  final total = ms <= 0 ? 0 : ms ~/ 1000;
+  final days = total ~/ 86400;
+  final hours = (total % 86400) ~/ 3600;
+  final minutes = (total % 3600) ~/ 60;
+  final seconds = total % 60;
+  if (days > 0) return L.f('{0}天{1}小时', [days, hours]);
+  if (hours > 0) return L.f('{0}小时{1}分', [hours, minutes]);
+  if (minutes > 0) return L.f('{0}分{1}秒', [minutes, seconds]);
+  return L.f('{0}秒', [seconds]);
+}
+
 String shortenUrl(String url) {
   final text = url.replaceFirst(RegExp(r'^https?://'), '');
   return text.length > 44 ? '${text.substring(0, 44)}…' : text;
@@ -212,7 +225,7 @@ String friendlyError(Object err) {
   if (lower.contains('timed out') || lower.contains('timeout')) {
     return L.s('连接超时：订阅地址或节点网络不通，稍后重试');
   }
-  return text.isEmpty ? L.s('操作没成功，原因未知') : text;
+  return text.isEmpty ? L.s('操作没成功，原因未知') : L.err(text);
 }
 
 /// 订阅信息条目（机场塞进节点列表的「剩余流量/套餐到期」这类伪节点）不是真节点
@@ -356,12 +369,35 @@ class _ModeSwitchState extends State<_ModeSwitch> {
   static const double _segW = 96;
   static const double _gap = 2;
 
+  /// 按文字实际宽度撑开：日语「マルチインスタンス」「シングルポート」比中文长，
+  /// 固定 96 会让两段文字互相叠在一起（用户 2027-01-02 实测）。
+  double _segWidth(BuildContext context, String label) {
+    final tp = TextPainter(
+      text: TextSpan(
+        text: label,
+        style: TextStyle(
+          fontSize: MphTextSize.button,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    )..layout();
+    final need = tp.width + 15 + MphSpace.s6 + 28;
+    return need > _segW ? need.ceilToDouble() : _segW;
+  }
+
   @override
   Widget build(BuildContext context) {
     final selected = widget.single ? 1 : 0;
     final target = _hovered ?? selected;
     final onSelected = target == selected;
     final enabled = !widget.busy;
+    final multiLabel = L.t('多实例', hant: '多實例', en: 'Multi');
+    final singleLabel = L.t('单端口', hant: '單埠', en: 'Single');
+    final multiW = _segWidth(context, multiLabel);
+    final singleW = _segWidth(context, singleLabel);
     return MouseRegion(
       onExit: (_) {
         if (_hovered != null) setState(() => _hovered = null);
@@ -378,10 +414,10 @@ class _ModeSwitchState extends State<_ModeSwitch> {
             AnimatedPositioned(
               duration: _dur,
               curve: _curve,
-              left: target * (_segW + _gap),
+              left: target == 0 ? 0 : multiW + _gap,
               top: 0,
               bottom: 0,
-              width: _segW,
+              width: target == 0 ? multiW : singleW,
               child: IgnorePointer(
                 child: AnimatedContainer(
                   duration: _dur,
@@ -410,8 +446,8 @@ class _ModeSwitchState extends State<_ModeSwitch> {
                     if (_hovered != 0) setState(() => _hovered = 0);
                   },
                   child: _ModeSegment(
-                    width: _segW,
-                    label: L.t('多实例', hant: '多實例', en: 'Multi'),
+                    width: multiW,
+                    label: multiLabel,
                     icon: Icons.grid_view_rounded,
                     selected: selected == 0,
                     enabled: enabled,
@@ -424,8 +460,8 @@ class _ModeSwitchState extends State<_ModeSwitch> {
                     if (_hovered != 1) setState(() => _hovered = 1);
                   },
                   child: _ModeSegment(
-                    width: _segW,
-                    label: L.t('单端口', hant: '單埠', en: 'Single'),
+                    width: singleW,
+                    label: singleLabel,
                     icon: Icons.lens_blur_rounded,
                     selected: selected == 1,
                     enabled: enabled,

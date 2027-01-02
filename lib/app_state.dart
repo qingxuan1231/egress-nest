@@ -148,6 +148,9 @@ class AppState extends ChangeNotifier {
   /// 悬停动画和提示气泡才不会被打断。
   final ValueNotifier<int> tick = ValueNotifier<int>(0);
 
+  /// 独立 1 秒时钟：只给「Xs 前」这类相对时间用，不依赖网络轮询是否卡住
+  final ValueNotifier<int> clock = ValueNotifier<int>(0);
+
   PacServer? _pac;
   Timer? _timer;
   int _ticks = 0;
@@ -159,7 +162,9 @@ class AppState extends ChangeNotifier {
 
   /// 保存界面语言（立即生效：main.dart 会整体重建 MaterialApp）
   Future<void> setLanguage(String lang) async {
-    final next = (lang == 'en' || lang == 'zh-hant') ? lang : 'zh';
+    final next = (lang == 'en' || lang == 'zh-hant' || lang == 'ja')
+        ? lang
+        : 'zh';
     if (store.language == next) return;
     store.language = next;
     await store.save();
@@ -775,12 +780,15 @@ class AppState extends ChangeNotifier {
 
   Future<void> init() async {
     await store.load();
+    // 累计启动时间只算「本次启动」：冷启动全部端口都已停止，上一轮残留的时长归零
+    final hadStaleRunTotals = store.runTotalMs.isNotEmpty;
+    store.runTotalMs.clear();
     gMaskExitIp = store.maskExitIp;
     // 提权没提权先测一次：TUN 开关要靠它判断「能不能开」，不能等进设置页才知道
     await refreshElevated();
     // 端口迁移立刻落盘：不然每次启动都会重新判断一次「这还是旧默认」，
     // 提示会反复弹，用户以为自己没改过它却“又变了”。
-    if (store.singlePortMigrated) await store.save();
+    if (store.singlePortMigrated || hadStaleRunTotals) await store.save();
     L.lang = store.language;
     // 上一轮被强杀留下的内核会占着端口：先清掉，否则用户点启动只会看到「端口被占用」
     await _reapOrphanKernels();
@@ -818,7 +826,10 @@ class AppState extends ChangeNotifier {
     } catch (err) {
       lastError = 'PAC 服务启动失败：$err';
     }
-    _timer = Timer.periodic(const Duration(seconds: 1), (_) => _poll());
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+      clock.value++;
+      _poll();
+    });
     notifyListeners();
     // 系统代理当前指向谁：只读一次，界面据此提示「是不是被别的客户端占着」
     unawaited(refreshSystemProxy());
@@ -889,6 +900,8 @@ class AppState extends ChangeNotifier {
 
   Future<void> _poll() async {
     _ticks++;
+    final accruedRun = _accrueRunTime();
+    if (accruedRun && _ticks % 30 == 0) unawaited(_saveRunTotals());
     // 九站自动检测的到期判定放在应用级心跳里：跟页面无关，
     // 所以切页不会重置计时、也不会立刻重测（用户 2026-12-28 报的 bug）
     tickSites();
@@ -909,6 +922,7 @@ class AppState extends ChangeNotifier {
     for (final inst in scaleInstances) {
       final rt = runtimeOf(inst.id);
       if (rt.running && rt.pid > 0 && !isPidAlive(rt.pid)) {
+        store.runTotalMs[inst.id] = 0;
         rt
           ..status = InstStatus.stopped
           ..pid = 0
@@ -976,7 +990,13 @@ class AppState extends ChangeNotifier {
           // 慢节点（香港家宽专线实测整条请求 ~6s）用 3s/条、3 条地址的预算会被
           // 判成「探测失败」，两次之后就把它当死节点作废、反复自检，端口跟着抖。
           // 这里给足 12s、只打一个地址——慢但能用的节点就不会再被误杀。
-          if (await _probe204(inst, timeoutMs: 12000)) {
+          final healthProbe = await _probe204Ex(inst, timeoutMs: 12000);
+          if (healthProbe.limited) {
+            _egressLog('${inst.id} 健康探测受限（探针地址被限频），本次不作废出口');
+            _healthMiss.remove(inst.id);
+            continue;
+          }
+          if (healthProbe.ok) {
             _healthMiss.remove(inst.id);
             continue;
           }
@@ -1162,6 +1182,7 @@ class AppState extends ChangeNotifier {
     // 内核确实连不上了：按**自己启动的 PID** 收尸，不留僵尸内核占着端口
     // （严禁按进程名匹配杀进程，会误杀 verge-mihomo 把整机网络弄断）
     if (rt.pid > 0) killPid(rt.pid);
+    store.runTotalMs[inst.id] = 0;
     rt
       ..status = InstStatus.error
       ..error = '内核已退出（控制口无响应），点启动可重新拉起'
@@ -1278,6 +1299,9 @@ class AppState extends ChangeNotifier {
           rt.metrics.exitNode = (inst.usesOriginalRules && id != kSingleId)
               ? ''
               : rt.metrics.node;
+          if (rt.metrics.exitNode.isNotEmpty && probe.ip.isNotEmpty) {
+            _nodeExitIp[rt.metrics.exitNode] = probe.ip;
+          }
           rt.metrics.latencyMs = DateTime.now()
               .difference(started)
               .inMilliseconds;
@@ -1742,7 +1766,10 @@ class AppState extends ChangeNotifier {
       ..addAll(delays);
     for (final node in candidates) {
       final delay = delays[node.name];
-      if (delay != null) node.delay = delay;
+      if (delay != null) {
+        node.delay = delay;
+        if (delay > 0) rt.pool.dead.remove(node.name);
+      }
     }
 
     // 手动选节点：只刷新延迟数据（给列表显示），绝不换 PROXY 组
@@ -1767,9 +1794,16 @@ class AppState extends ChangeNotifier {
     final fullDue = now - (_lastFull204[id] ?? 0) > 300000;
     var currentOk = currentDelay > 0 && currentDelay <= threshold;
     if (currentOk && fullDue && current.isNotEmpty) {
-      final egressOk = await _probe204(inst, timeoutMs: 8000);
+      final egress = await _probe204Ex(inst, timeoutMs: 8000);
+      if (egress.limited) {
+        // 探针地址全部被限频：没法判定节点真假，保持当前节点、不标 dead、不换线
+        _egressLog('完整 204 复核：探针地址全部受限，暂缓判定 ${inst.name}（保持当前节点 $current）');
+        rt.pool.error = '检测受限：探针地址被限频，暂时无法复核出口（保持当前节点，稍后重试）';
+        notifyListeners();
+        return;
+      }
       _lastFull204[id] = now;
-      if (!egressOk) {
+      if (!egress.ok) {
         currentOk = false;
         _egressLog('完整 204 复核：当前节点 $current 敲门 ${currentDelay}ms 但 204 不通');
       } else {
@@ -1778,9 +1812,11 @@ class AppState extends ChangeNotifier {
     }
 
     if (currentOk) {
+      final keepMutex = _isMutexError(rt.pool.error);
+      final keepError = rt.pool.error;
       rt.pool
         ..node = current
-        ..error = '';
+        ..error = keepMutex ? keepError : '';
       final node = _pool.byName(current);
       if (node != null) {
         rt.pool
@@ -1799,8 +1835,34 @@ class AppState extends ChangeNotifier {
 
     // 用户 2026-12-28 00:13：切候选前必须**完整 204 经本端口确认真出网**才切；
     // 确认不过就标「代理不可用」并换下一个候选；全都不行就明确拒绝，绝不直连。
-    final ordered = _rankCandidates(rt, candidates, delays, exclude: current);
+    final rawOrdered = _rankCandidates(
+      rt,
+      candidates,
+      delays,
+      exclude: current,
+    );
+    // 出口 IP 互斥开启时：自动选优也要避开其它运行端口正在用的节点/已知撞 IP 节点，
+    // 否则互斥刚把端口换走，自动选优下一轮又按最低延迟挑回同一个节点（真机 21:49 循环）。
+    final occupiedNodes = _mutexOccupiedNodes(exceptId: id);
+    final collidingNodes = _mutexCollidingNodes(
+      _mutexOccupiedIps(exceptId: id),
+      exceptId: id,
+    );
+    final ordered = store.egressMutex
+        ? rawOrdered
+              .where((node) => !occupiedNodes.contains(node.name))
+              .where((node) => !collidingNodes.contains(node.name))
+              .toList()
+        : rawOrdered;
     if (ordered.isEmpty) {
+      if (store.egressMutex && rawOrdered.isNotEmpty) {
+        rt.pool
+          ..error = '出口IP互斥：同地区池里没有别的节点可避开其它运行端口的出口（保持当前节点）'
+          ..switchReason = '互斥：无可用候选';
+        _egressAt[id] = nextDelayProbeAt();
+        notifyListeners();
+        return;
+      }
       rt.pool.error =
           '${regionLabel(inst.pickValue)}池全部节点不可用，已拒绝连接（保持当前节点，到点再测）';
       rt.pool.switchReason = '全部不可用';
@@ -1815,6 +1877,8 @@ class AppState extends ChangeNotifier {
               ? '当前节点 $current 不可用'
               : '当前节点延迟 ${currentDelay}ms 超过阈值 ${threshold}ms');
     String? confirmed;
+    var mutexBlocked = false;
+    var probeLimited = false;
     for (final cand in ordered) {
       try {
         await selectNode(id, 'PROXY', cand.name, lockManual: false);
@@ -1822,7 +1886,14 @@ class AppState extends ChangeNotifier {
         _egressLog('切到 ${cand.name} 失败：$err');
         continue;
       }
-      if (!await _probe204(inst, timeoutMs: 6000)) {
+      final probe = await _probe204Ex(inst, timeoutMs: 6000);
+      if (!probe.ok) {
+        if (probe.limited) {
+          // 探针全被限频：不是节点的问题，不能写 dead 名单，直接停手保持当前节点
+          probeLimited = true;
+          _egressLog('候选 ${cand.name} 204 复核受限（探针地址被限频），不标死、保持当前节点');
+          break;
+        }
         // 敲门通但 204 不通：代理环节不可用（认证/参数/SOCKS 被拒等），不进候选
         rt.pool.delays[cand.name] = -1;
         rt.pool.dead.add(cand.name);
@@ -1831,6 +1902,16 @@ class AppState extends ChangeNotifier {
           '候选 ${cand.name} 敲门 ${delays[cand.name] ?? -1}ms 但 204 不通，标代理不可用，换下一个',
         );
         continue;
+      }
+      if (store.egressMutex) {
+        // 节点名不同但落地出口可能是同一个 IP：204 通后再按本端口实测出口核对一次
+        await checkIp(id, silent: true, fast: true);
+        final candIp = rt.metrics.exitIp.trim();
+        if (candIp.isNotEmpty && _mutexExitCollides(id, candIp)) {
+          mutexBlocked = true;
+          _egressLog('候选 ${cand.name} 出口 $candIp 已被其它端口占用（互斥），换下一个');
+          continue;
+        }
       }
       confirmed = cand.name;
       rt.pool
@@ -1864,9 +1945,16 @@ class AppState extends ChangeNotifier {
           rt.metrics.node = current;
         } catch (_) {}
       }
-      rt.pool.error =
-          '${regionLabel(inst.pickValue)}池候选 204 不通，已拒绝连接（保持「${current.isEmpty ? '无' : current}」，到点再测）';
-      rt.pool.switchReason = '候选 204 全失败';
+      rt.pool.error = probeLimited
+          ? '检测受限：探针地址被限频，暂时无法确认候选出口（保持「${current.isEmpty ? '无' : current}」，稍后重试）'
+          : mutexBlocked
+          ? '出口IP互斥：同地区池候选的出口都与其它运行端口冲突（保持「${current.isEmpty ? '无' : current}」，到点再测）'
+          : '${regionLabel(inst.pickValue)}池候选 204 不通，已拒绝连接（保持「${current.isEmpty ? '无' : current}」，到点再测）';
+      rt.pool.switchReason = probeLimited
+          ? '探针受限'
+          : mutexBlocked
+          ? '互斥：候选出口全冲突'
+          : '候选 204 全失败';
       _egressAt[id] = nextDelayProbeAt();
       notifyListeners();
     }
@@ -2348,14 +2436,17 @@ class AppState extends ChangeNotifier {
 
   Future<void> setEgressMutex(bool on) async {
     store.egressMutex = on;
+    // 开关状态一变就把上一轮的冷却/重试计数清空：否则重新打开开关时
+    // 还背着旧的冷却与去重状态，撞 IP 的端口会卡在「开关开着但不处理」。
+    _mutexSwitchCount.clear();
+    _mutexCooldown.clear();
     if (!on) {
       // 关掉就把互斥造成的红字清掉，不再干预任何端口
       for (final inst in [buildSingleInstance(), ...scaleInstances]) {
         final rt = runtimeOf(inst.id);
         // 互斥红字的实际前缀是「出口IP互斥」（不带空格），以前只比带空格的，
         // 关掉开关时红字根本清不掉
-        if (rt.pool.error.startsWith('出口IP互斥') ||
-            rt.pool.error.startsWith('出口 IP 互斥')) {
+        if (_isMutexError(rt.pool.error)) {
           rt.pool.error = '';
         }
       }
@@ -2397,14 +2488,107 @@ class AppState extends ChangeNotifier {
   final Set<String> _mutexBusy = {};
   final Map<String, int> _mutexSwitchCount = {};
   final Map<String, int> _mutexCooldown = {};
-  // 同一个冲突只处理/记一次：以前每 5 秒轮询都会重写红字并刷一行日志，
-  // 日志被同一句塞满，用户也看不出「刚发现」和「一直没解决」的区别。
-  String _mutexLastConflict = '';
+
+  /// 本进程内见过的「节点名 → 最近一次实测出口 IP」。
+  /// 同一机场常见多个节点名落到同一个出口 IP；互斥换节点时用这份缓存提前避开，
+  /// 不用每轮都试到同一个 IP 再退回。
+  final Map<String, String> _nodeExitIp = {};
+  int _runTickAt = 0;
+  bool _runSaving = false;
+
+  bool _isMutexError(String msg) =>
+      msg.startsWith('出口IP互斥') || msg.startsWith('出口 IP 互斥');
+
+  /// 其它运行端口正占用的出口 IP（互斥开启时才参与自动选优避让）
+  Set<String> _mutexOccupiedIps({String? exceptId}) {
+    final set = <String>{};
+    if (!store.egressMutex) return set;
+    for (final inst in scaleInstances) {
+      if (inst.id == exceptId) continue;
+      final rt = runtimeOf(inst.id);
+      if (!rt.running) continue;
+      final ip = rt.metrics.exitIp.trim();
+      if (ip.isNotEmpty) set.add(ip);
+    }
+    return set;
+  }
+
+  /// 其它运行端口正在用的节点名（互斥开启时自动选优不挑这些节点）
+  Set<String> _mutexOccupiedNodes({String? exceptId}) {
+    final set = <String>{};
+    if (!store.egressMutex) return set;
+    for (final inst in scaleInstances) {
+      if (inst.id == exceptId) continue;
+      final rt = runtimeOf(inst.id);
+      if (!rt.running) continue;
+      final node = rt.metrics.node.isNotEmpty ? rt.metrics.node : rt.pool.node;
+      if (node.isNotEmpty) set.add(node);
+    }
+    return set;
+  }
+
+  /// 已知会落到「被占用出口 IP」的候选节点名（节点名不同但出口 IP 相同的情况）
+  Set<String> _mutexCollidingNodes(
+    Set<String> occupiedIps, {
+    String? exceptId,
+  }) {
+    final set = <String>{..._mutexOccupiedNodes(exceptId: exceptId)};
+    if (occupiedIps.isEmpty) return set;
+    _nodeExitIp.forEach((node, ip) {
+      if (occupiedIps.contains(ip)) set.add(node);
+    });
+    return set;
+  }
+
+  /// 当前候选出口是否与其它运行端口冲突（互斥开关打开时才判）
+  bool _mutexExitCollides(String id, String ip) {
+    if (!store.egressMutex) return false;
+    final target = ip.trim();
+    if (target.isEmpty) return false;
+    return _mutexOccupiedIps(exceptId: id).contains(target);
+  }
+
+  /// 把上次采样以来「正在运行」的端口时间累加进 store.runTotalMs。
+  /// 只统计本次启动：停口、内核退出或重开应用都会归零（用户 2027-01-02 要求）。
+  /// 时钟回拨/休眠跳变时最多只补 5 秒，避免一觉醒来多出几十小时。
+  bool _accrueRunTime() {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final prev = _runTickAt;
+    _runTickAt = now;
+    if (prev <= 0) return false;
+    final delta = (now - prev).clamp(0, 5000);
+    if (delta <= 0) return false;
+    var changed = false;
+    for (final inst in scaleInstances) {
+      if (!runtimeOf(inst.id).running) continue;
+      store.runTotalMs[inst.id] = (store.runTotalMs[inst.id] ?? 0) + delta;
+      changed = true;
+    }
+    return changed;
+  }
+
+  /// 端口档案本次启动的累计运行时长（毫秒；停口/重启/重开应用重置）
+  int runTotalMsOf(String id) => store.runTotalMs[id] ?? 0;
+
+  Future<void> _saveRunTotals() async {
+    if (_runSaving) return;
+    _runSaving = true;
+    try {
+      await store.save();
+    } catch (_) {
+      // 累计时长落盘失败不打断端口运行，下个周期再落
+    } finally {
+      _runSaving = false;
+    }
+  }
 
   /// 出口 IP 互斥时的让步位次：越小越先让步。
   /// 全量（兼容口 7897）排最后 → 位次 -1；其余按端口升序，端口越大越优先保住。
   int _mutexRank(Instance inst) => inst.port == kCompatPort ? -1 : inst.port;
 
+  /// 出口 IP 互斥：把每个运行端口的真实出口 IP 放一起比，
+  /// 撞了就让「没手动锁定」的那口在同地区池里换下一个节点，换完再实测，直到不重复。
+  /// 防抖：每口最多换 3 次、每次至少隔 20 秒；找不到不重复的出口就明确报错、绝不放行。
   /// 出口 IP 互斥：把每个运行端口的真实出口 IP 放一起比，
   /// 撞了就让「没手动锁定」的那口在同地区池里换下一个节点，换完再实测，直到不重复。
   /// 防抖：每口最多换 3 次、每次至少隔 20 秒；找不到不重复的出口就明确报错、绝不放行。
@@ -2443,7 +2627,7 @@ class AppState extends ChangeNotifier {
                   .where((i) => i.id != inst.id)
                   .toList();
         if (others.isEmpty) {
-          if (rt.pool.error.startsWith('出口IP互斥')) {
+          if (_isMutexError(rt.pool.error)) {
             rt.pool.error = '';
             touched = true;
           }
@@ -2467,16 +2651,22 @@ class AppState extends ChangeNotifier {
         if (ip.isEmpty) continue;
         fixedByIp.putIfAbsent(ip, () => <Instance>[]).add(inst);
       }
-      // 冲突指纹：IP + 涉及端口。同样的冲突只处理一次，不刷屏、不反复改红字。
-      final signature = fixedByIp.entries
-          .where((e) => e.value.length > 1)
-          .map((e) => '${e.key}:${e.value.map((i) => i.id).join(',')}')
-          .join(';');
-      if (signature.isNotEmpty && signature == _mutexLastConflict) {
-        if (touched) notifyListeners();
-        return;
+      // 冲突已消失的固定口：清掉上次互斥留下的红字并重置重试计数，
+      // 免得「已经分开了还挂着红字」，也免得下一次撞车被旧计数拖住。
+      for (final inst in ports) {
+        if (isOriginal(inst)) continue;
+        final rt = runtimeOf(inst.id);
+        final ip = rt.metrics.exitIp.trim();
+        final group = ip.isEmpty ? null : fixedByIp[ip];
+        if (group == null || group.length < 2) {
+          _mutexSwitchCount.remove(inst.id);
+          _mutexCooldown.remove(inst.id);
+          if (_isMutexError(rt.pool.error)) {
+            rt.pool.error = '';
+            touched = true;
+          }
+        }
       }
-      _mutexLastConflict = signature;
       final now = DateTime.now().millisecondsSinceEpoch;
       for (final entry in fixedByIp.entries) {
         if (entry.value.length < 2) continue;
@@ -2484,14 +2674,22 @@ class AppState extends ChangeNotifier {
         final locked = group.where((i) => prefsOf(i.id).isManual).toList();
         if (locked.length >= 2) {
           // 两个都是手动锁定的：不擅自解锁，标红交给用户处理
+          final msg =
+              '出口IP互斥冲突：${entry.key} 同时被 ${group.map((i) => i.name).join('、')} 手动锁定使用，请手动改一个';
+          var changed = false;
           for (final inst in group) {
-            runtimeOf(inst.id).pool.error =
-                '出口IP互斥冲突：${entry.key} 同时被 ${group.map((i) => i.name).join('、')} 手动锁定使用，请手动改一个';
+            final rt = runtimeOf(inst.id);
+            if (rt.pool.error != msg) {
+              rt.pool.error = msg;
+              changed = true;
+            }
           }
-          _egressLog(
-            'mutex 双锁定冲突：ip=${entry.key} ports=${group.map((i) => i.name).join(',')}',
-          );
-          touched = true;
+          if (changed) {
+            _egressLog(
+              'mutex 双锁定冲突：ip=${entry.key} ports=${group.map((i) => i.name).join(',')}',
+            );
+            touched = true;
+          }
           continue;
         }
         // 让步顺序（用户 2026-12-29 05:4x 定版）：全量（第一个端口 7897）优先级最低，
@@ -2506,47 +2704,76 @@ class AppState extends ChangeNotifier {
             .reduce((a, b) => _mutexRank(a) >= _mutexRank(b) ? a : b);
         final rt = runtimeOf(victim.id);
         if (victim.usesOriginalRules || victim.id == kSingleId) {
-          rt.pool.error =
+          final msg =
               '出口IP互斥：本口按订阅规则走、出口不固定，没法保证与「${occupant.name}」不同（都撞 ${entry.key}），请改成固定出口或关掉开关';
-          _egressLog(
-            'mutex 原规则口撞 IP：${victim.name} ip=${entry.key} 占用=${occupant.name}',
-          );
-          touched = true;
+          if (rt.pool.error != msg) {
+            rt.pool.error = msg;
+            _egressLog(
+              'mutex 原规则口撞 IP：${victim.name} ip=${entry.key} 占用=${occupant.name}',
+            );
+            touched = true;
+          }
           continue;
         }
-        final tries = _mutexSwitchCount[victim.id] ?? 0;
-        final cool = _mutexCooldown[victim.id] ?? 0;
+        var tries = _mutexSwitchCount[victim.id] ?? 0;
+        var cool = _mutexCooldown[victim.id] ?? 0;
         if (tries >= 3) {
           // 用户 2026-12-29 22:06：撞 IP 也不许直接把端口停掉——保持最后一个节点继续跑，
           // 标红说明冲突，等下一次测延迟/冷却到点再重新试换节点。
-          rt.pool.error =
+          final msg =
               '出口IP互斥：同地区池换过 $tries 个节点都跟「${occupant.name}」撞 IP，'
               '保持当前节点，等下次测延迟再试';
-          _egressLog(
-            'mutex 放弃换节点（保持运行）：${victim.name} ip=${entry.key} 占用=${occupant.name} tries=$tries',
-          );
+          if (rt.pool.error != msg) {
+            rt.pool.error = msg;
+            _egressLog(
+              'mutex 放弃换节点（保持运行）：${victim.name} ip=${entry.key} 占用=${occupant.name} tries=$tries',
+            );
+            touched = true;
+            _mutexCooldown[victim.id] = now + 300000;
+            continue;
+          }
+          if (now < cool) continue;
+          // 5 分钟冷却到点：重新给 3 次换节点机会，不再被旧冲突指纹卡死
           _mutexSwitchCount[victim.id] = 0;
-          _mutexCooldown[victim.id] =
-              DateTime.now().millisecondsSinceEpoch + 300000;
-          touched = true;
+          _mutexCooldown.remove(victim.id);
+          tries = 0;
+          cool = 0;
+        }
+        if (now < cool) {
+          // 冷却期也不能把红字清掉：撞 IP 期间界面必须一直看得到冲突
+          final msg = '出口IP互斥：正在换节点避开「${occupant.name}」的 ${entry.key}，稍后重试';
+          if (rt.pool.error != msg) {
+            rt.pool.error = msg;
+            touched = true;
+          }
           continue;
         }
-        if (now < cool) continue;
         final current = rt.metrics.node.isNotEmpty
             ? rt.metrics.node
             : rt.pool.node;
+        final occupiedNodes = _mutexOccupiedNodes(exceptId: victim.id);
+        final occupiedIps = _mutexOccupiedIps(exceptId: victim.id);
+        final collidingNodes = _mutexCollidingNodes(
+          occupiedIps,
+          exceptId: victim.id,
+        );
         final cands = poolCandidates(victim)
             .where((node) => node.name != current)
+            .where((node) => !occupiedNodes.contains(node.name))
+            .where((node) => !collidingNodes.contains(node.name))
             .toList();
         if (cands.isEmpty) {
           // 同上：池里没别的节点可换时也保持运行，不擅自停口
-          rt.pool.error =
+          final msg =
               '出口IP互斥：同地区池里没有别的节点可避开「${occupant.name}」的 ${entry.key}，'
               '保持当前节点';
-          _egressLog(
-            'mutex 无候选（保持运行）：${victim.name} region=${victim.pickValue} ip=${entry.key}',
-          );
-          touched = true;
+          if (rt.pool.error != msg) {
+            rt.pool.error = msg;
+            _egressLog(
+              'mutex 无候选（保持运行）：${victim.name} region=${victim.pickValue} ip=${entry.key}',
+            );
+            touched = true;
+          }
           continue;
         }
         final next = cands[tries % cands.length];
@@ -2559,11 +2786,10 @@ class AppState extends ChangeNotifier {
         touched = true;
         unawaited(() async {
           try {
-            // 只换内核组里的当前节点，**不改端口的「选择方式」**：
-            // 以前这里调 setInstancePick(victim.id, 'node', …) 把 pickKind 写死成
-            // 单节点并落盘，用户明明选的是地区池，撞一次出口 IP 就被改成单节点、
-            // 改回地区池下次又写回去（2026-12-29 反馈，11 个口里 17892/17894
-            // 都是这么被写坏的，manualNode 为空说明不是用户手选）。
+            // 只换内核组里的当前节点，**不改端口的「选择方式」**：以前这里调
+            // setInstancePick(victim.id, 'node', …) 把 pickKind 写死成单节点并落盘，
+            // 用户明明选的是地区池，撞一次出口 IP 就被改成单节点、改回地区池下次又写回去
+            // （2026-12-29 反馈，11 个口里 17892/17894 都是这么被写坏的）。
             // 互斥的语义是「同一个地区池里换下一个节点」，不是替用户改选择方式。
             await selectNode(victim.id, 'PROXY', next.name, lockManual: false);
             await checkIp(victim.id, silent: true, fast: true);
@@ -2581,7 +2807,6 @@ class AppState extends ChangeNotifier {
       _mutexBusy.remove('global');
     }
   }
-
   // ------------------------------------------------------------ 批量重测端口
 
   /// 批量重测：逐口状态（用户 2026-12-28 追加需求）
@@ -3189,6 +3414,9 @@ if (\$p.CommandLine -like '*instances*$instId*') {
     final rt = runtimeOf(id);
     if (rt.running || rt.status == InstStatus.starting) return;
 
+    // 每次启动重新计时：停口/重启/重开应用都从 0 开始
+    store.runTotalMs[id] = 0;
+
     // 点下按钮立刻给界面反馈：先把状态切成 starting
     rt
       ..status = InstStatus.starting
@@ -3498,6 +3726,8 @@ if (\$p.CommandLine -like '*instances*$instId*') {
   }
 
   Future<void> stopInstance(String id) async {
+    _accrueRunTime();
+    store.runTotalMs[id] = 0;
     final rt = runtimeOf(id);
     final pid = rt.pid;
     // 只按自己记下来的 PID 杀，绝不按进程名（用户硬规矩）
@@ -3520,12 +3750,15 @@ if (\$p.CommandLine -like '*instances*$instId*') {
     rt.pool
       ..error = ''
       ..switchReason = '';
+    _mutexSwitchCount.remove(id);
+    _mutexCooldown.remove(id);
     // 九站结果是「这个端口跑着的时候」测的：停口之后不许再算成站点不通
     // （用户 2026-12-28 01:37 第 5 条：停单口后显示 3/9、六站「不通·98ms」是误导）
     if (siteResults.isNotEmpty) siteResultsStopped = true;
     // 立即通知一次：顶栏/状态条的 4/4 必须当场归零，不能等下一秒采样
     notifyListeners();
     tick.value++;
+    unawaited(_saveRunTotals());
     // 再等端口真的松开（内核退出有个几十毫秒到一两秒的尾巴）：
     // 用户看到「已停止」的同一秒里端口还在听，下一轮又会被巡检当成在跑，
     // 表现就是「全部停止后顶栏还显示 4/4」。
@@ -4851,10 +5084,17 @@ if (\$p.CommandLine -like '*instances*$instId*') {
 
   /// 托盘 tooltip：模式、运行端口数、接管状态都写清楚（不只靠颜色区分）
   String get trayTooltip {
-    final mode = singleMode ? '单端口' : '多端口';
     final ports = singleMode
         ? (singleRunning ? '1/1' : '0/1')
         : '${alivePorts.length}/${scaleInstances.length}';
+    if (L.isJa) {
+      final mode = singleMode ? 'シングルポート' : 'マルチポート';
+      final takeover = store.systemTakeover
+          ? (systemPointsToUs && alivePorts.isNotEmpty ? '引き継ぎ有効' : '引き継ぎ無効')
+          : '未引き継ぎ';
+      return 'EgressNest · $mode · 実行 $ports · $takeover';
+    }
+    final mode = singleMode ? '单端口' : '多端口';
     final takeover = store.systemTakeover
         ? (systemPointsToUs && alivePorts.isNotEmpty ? '接管已生效' : '接管未生效')
         : '未接管';
@@ -5447,12 +5687,26 @@ if (\$p.CommandLine -like '*instances*$instId*') {
     final order = prefs.preferred.where((n) => !prefs.isBlocked(n)).toList();
     if (order.isEmpty) return;
     final rt = runtimeOf(id);
-    final top = order.first;
+    // 互斥开启时，高优先节点若正被其它运行端口占用（或已知出口撞 IP），不切回它
+    String top = order.first;
+    if (store.egressMutex) {
+      final occNodes = _mutexOccupiedNodes(exceptId: id);
+      final colNodes = _mutexCollidingNodes(
+        _mutexOccupiedIps(exceptId: id),
+        exceptId: id,
+      );
+      final pick = order
+          .where((n) => !occNodes.contains(n) && !colNodes.contains(n))
+          .toList();
+      if (pick.isEmpty) return;
+      top = pick.first;
+    }
     if (rt.metrics.node == top) return;
     if (prefs.rankOf(rt.metrics.node) == 0) return;
     final now = DateTime.now().millisecondsSinceEpoch;
     if (now < rt.pool.cooldownUntil) return;
     final ms = await _measureViaPort(inst, rt, top, timeoutMs: 2500);
+    if (ms == -2) return; // 探针受限，本轮不判也不切
     if (ms <= 0) {
       rt.pool.cooldownUntil = now + prefs.switchBackCooldown * 1000;
       await selectNode(
@@ -5677,6 +5931,9 @@ if (\$p.CommandLine -like '*instances*$instId*') {
       );
       for (final entry in got) {
         result[entry.key] = entry.value;
+        // TCP 敲门恢复说明节点服务器是活的：把之前 204 误标进 dead 的记录清掉，
+        // 不能因为进过一次 dead 名单就永远不让它重新参与候选排序。
+        if (entry.value > 0) runtimeOf(id).pool.dead.remove(entry.key);
       }
       if (!runtimeOf(id).running) break;
     }
@@ -5725,8 +5982,10 @@ if (\$p.CommandLine -like '*instances*$instId*') {
     }
     await Future<void>.delayed(const Duration(milliseconds: 160));
     final sw = Stopwatch()..start();
+    var probeLimited = false;
     for (var attempt = 0; attempt < 2; attempt++) {
-      if (await _probe204(inst, timeoutMs: timeoutMs)) {
+      final probe = await _probe204Ex(inst, timeoutMs: timeoutMs);
+      if (probe.ok) {
         final ms = sw.elapsedMilliseconds;
         rt.pool.delays[node] = ms;
         rt.pool.lastGood = node;
@@ -5735,10 +5994,16 @@ if (\$p.CommandLine -like '*instances*$instId*') {
         rt.metrics.node = node;
         return ms;
       }
+      if (probe.limited) {
+        // 探针地址全被限频：不是节点不通，不写 dead、不记失败
+        probeLimited = true;
+        break;
+      }
       if (attempt == 0) {
         await Future<void>.delayed(const Duration(milliseconds: 220));
       }
     }
+    if (probeLimited) return -2;
     rt.pool.delays[node] = -1;
     rt.pool.dead.add(node);
     rt.pool.record(node, false);
@@ -5790,35 +6055,56 @@ if (\$p.CommandLine -like '*instances*$instId*') {
   /// 快速探一次「这个端口现在能不能出网」：按 [kHealthFallbacks] 依次回退，
   /// 命中任意一个就通。单一地址（如 cloudflare）在某些节点上 502，
   /// 拿它当唯一判据会把能上网的端口误判成不通。
-  Future<bool> _probe204(Instance inst, {int timeoutMs = 2500}) async {
-    // 真机教训（0.4.7/0.4.8）：香港家宽专线这类慢节点整条请求要 ~6s，探针给
-    // 1200~3000ms 会被判成「不可用」，卡片挂红字但其实能出网。
-    // 因此：小预算时每个探针 1500ms、最多试 3 个地址；大预算（>4s，用于复核
-    // 手动钉住的慢节点）只打 1 个地址，把这整份预算都给那一次请求。
-    //
-    // 2026-12-28 00:13：所有 204 探针都过 ProbeGovernor —— 同一出口对同一地址限频、
-    // 加抖动、失败退避；遇到 403/429 立刻停该地址 10 分钟并换下一个回退地址。
+  Future<bool> _probe204(Instance inst, {int timeoutMs = 2500}) async =>
+      (await _probe204Ex(inst, timeoutMs: timeoutMs)).ok;
+
+  Future<ProbeOutcome> _probe204Ex(
+    Instance inst, {
+    int timeoutMs = 2500,
+  }) async {
+    // 小预算：每个探针 1500ms、最多试 3 个地址；大预算：每个探针给满 timeoutMs。
+    // 无论大小预算，遇到 403/429 停用该地址后都要立刻换一个未停用的回退地址，
+    // 不能因为第一个地址在停用期就 0 次尝试直接返回「端口不通」。
     final long = timeoutMs > 4000;
     final per = timeoutMs <= 2500 ? 1500 : (long ? timeoutMs : 3000);
-    for (final url in kHealthFallbacks.take(long ? 1 : 3)) {
+    final tried = <String>{};
+    var sawForbidden = false;
+    var onlyLimited = true;
+    while (true) {
+      final url = nextProbeUrl(
+        kHealthFallbacks,
+        tried,
+        ProbeGovernor.I.blocked,
+      );
+      if (url == null) break;
+      tried.add(url);
       final host = Uri.tryParse(url)?.host ?? url;
-      if (ProbeGovernor.I.blocked(host)) continue;
       await ProbeGovernor.I.waitTurn(host);
       try {
         await KernelApi.fetchViaProxy(inst.port, url, timeoutMs: per);
         ProbeGovernor.I.noteOk(host);
-        return true;
+        return const ProbeOutcome(ok: true);
       } catch (err) {
         final text = '$err';
-        if (text.contains('403') || text.contains('429')) {
+        final forbidden = text.contains('403') || text.contains('429');
+        if (forbidden) {
           ProbeGovernor.I.noteForbidden(host);
+          sawForbidden = true;
           _egressLog('探针地址 $host 返回限频状态，已停用 10 分钟并换回退地址');
         } else {
           ProbeGovernor.I.noteFail(host);
+          onlyLimited = false;
+        }
+        if (long) {
+          // 大预算只在「探针地址被限频/停用」时继续换回退地址；
+          // 其他失败（超时/连不上）说明这个端口确实不通，直接判失败。
+          if (!forbidden) break;
+        } else if (tried.length >= 3) {
+          break;
         }
       }
     }
-    return false;
+    return ProbeOutcome(ok: false, limited: sawForbidden && onlyLimited);
   }
 
   /// 启动后 / 巡检时的可用性自检：当前节点是跳板或死节点就换成可用的，
@@ -5918,9 +6204,19 @@ if (\$p.CommandLine -like '*instances*$instId*') {
           final ms = await probeNodeDelay(id, want, timeoutMs: 3000);
           // 手动钉住的慢节点（实测 ~6s）不能因为探测太急就挂红字：先按默认
           // 预算试一次，不行再用 8s 的大预算复核一次。
-          var pinnedOk = await _probe204(inst);
-          if (!pinnedOk) pinnedOk = await _probe204(inst, timeoutMs: 8000);
-          if (pinnedOk) {
+          var manualProbe = await _probe204Ex(inst);
+          if (!manualProbe.ok && !manualProbe.limited) {
+            manualProbe = await _probe204Ex(inst, timeoutMs: 8000);
+          }
+          if (manualProbe.limited) {
+            rt.pool
+              ..node = want
+              ..error = '检测受限：探针地址被限频，暂时无法复核手动节点「$want」（保持当前节点，稍后重试）';
+            _egressAt[id] = DateTime.now().millisecondsSinceEpoch + 30000;
+            notifyListeners();
+            return;
+          }
+          if (manualProbe.ok) {
             if (rt.metrics.exitIp.isEmpty || rt.metrics.exitNode != want) {
               await checkIp(id, silent: true, fast: true);
             }
@@ -5975,8 +6271,27 @@ if (\$p.CommandLine -like '*instances*$instId*') {
       if (pinned.isNotEmpty &&
           all.contains(pinned) &&
           !prefs.isBlocked(pinned)) {
-        if (await _measureViaPort(inst, rt, pinned, timeoutMs: 2500) > 0 &&
-            (await _probe204(inst) || await _probe204(inst, timeoutMs: 8000))) {
+        final pinnedMs = await _measureViaPort(
+          inst,
+          rt,
+          pinned,
+          timeoutMs: 2500,
+        );
+        var pinnedProbe = pinnedMs == -2
+            ? const ProbeOutcome(ok: false, limited: true)
+            : await _probe204Ex(inst);
+        if (!pinnedProbe.ok && !pinnedProbe.limited) {
+          pinnedProbe = await _probe204Ex(inst, timeoutMs: 8000);
+        }
+        if (pinnedProbe.limited) {
+          rt.pool
+            ..node = pinned
+            ..error = '检测受限：探针地址被限频，暂时无法复核钉住节点「$pinned」（保持当前节点，稍后重试）';
+          _egressAt[id] = DateTime.now().millisecondsSinceEpoch + 30000;
+          notifyListeners();
+          return;
+        }
+        if (pinnedMs > 0 && pinnedProbe.ok) {
           await checkIp(id, silent: true, fast: true);
           rt.pool
             ..error = ''
@@ -6112,8 +6427,11 @@ if (\$p.CommandLine -like '*instances*$instId*') {
               code.isEmpty ||
               code == want;
           final mismatch = !sameRegion;
+          final prevPoolError = rt.pool.error;
           rt.pool
-            ..error = mismatch ? '「$now」标称 $want，实际 $code：地区不一致，端口可用但地区不受控' : ''
+            ..error = mismatch
+                ? '「$now」标称 $want，实际 $code：地区不一致，端口可用但地区不受控'
+                : (_isMutexError(prevPoolError) ? prevPoolError : '')
             ..record(now, true);
           if (rt.pool.why.isEmpty || rt.pool.why.contains('正在逐个试')) {
             rt.pool.why = whyFor(now);
@@ -6176,6 +6494,18 @@ if (\$p.CommandLine -like '*instances*$instId*') {
       /// 地区不一致的节点记进 mismatchOk（不吃 dead）：它其实是能出网的，
       /// 只是标称地区与落地不符，留给「可用性优先兜底」用，免得白试一遍。
       Future<bool> adopt(String node) async {
+        // 互斥开启时，其它运行端口正在用的节点（或已知落到同一出口 IP 的节点）直接跳过
+        if (store.egressMutex) {
+          final occNodes = _mutexOccupiedNodes(exceptId: id);
+          final colNodes = _mutexCollidingNodes(
+            _mutexOccupiedIps(exceptId: id),
+            exceptId: id,
+          );
+          if (occNodes.contains(node) || colNodes.contains(node)) {
+            _egressLog('$id 跳过「$node」：节点/出口已被其它端口占用（互斥）');
+            return false;
+          }
+        }
         // _measureViaPort 内部已经按 204 确认过一次「经本端口真能出网」，
         // 这里不再重复 probe（每个节点多花 1-3 秒，14 个节点就是几十秒的额外中断）。
         if (await _measureViaPort(inst, rt, node, timeoutMs: 2500) <= 0) {
@@ -6183,6 +6513,10 @@ if (\$p.CommandLine -like '*instances*$instId*') {
           return false;
         }
         await checkIp(id, silent: true, fast: true);
+        if (_mutexExitCollides(id, rt.metrics.exitIp)) {
+          _egressLog('$id 试「$node」: 出口 ${rt.metrics.exitIp} 已被其它端口占用（互斥），换下一个');
+          return false;
+        }
         if (!exitMatches(rt, node)) {
           if (rt.metrics.exitIp.isNotEmpty) {
             mismatchOk.add(node);
@@ -6278,6 +6612,12 @@ if (\$p.CommandLine -like '*instances*$instId*') {
             if (!await _tryGroupAuto(inst, rt)) continue;
             if (!await _probe204(inst)) continue;
             await checkIp(id, silent: true, fast: true);
+            if (_mutexExitCollides(id, rt.metrics.exitIp)) {
+              _egressLog(
+                '$id AUTO 选中「${rt.metrics.node}」出口 ${rt.metrics.exitIp} 已被其它端口占用（互斥），继续换',
+              );
+              continue;
+            }
             // AUTO 选出来的节点同样要过「出口地区一致」这一关：
             // 真机 2026-12-26 13:55 出现 AUTO 选中「🇺🇸 免费US-07」而出口是泰国，
             // 之前这条路没有校验，卡片就会把错地区当成成功写出去（用户投诉的原样）。
@@ -6326,7 +6666,17 @@ if (\$p.CommandLine -like '*instances*$instId*') {
         for (final node in uniq.take(10)) {
           if (tried >= 22) break;
           tried++;
-          if (await _measureViaPort(inst, rt, node, timeoutMs: 2500) <= 0) {
+          final fallbackMs = await _measureViaPort(
+            inst,
+            rt,
+            node,
+            timeoutMs: 2500,
+          );
+          if (fallbackMs == -2) {
+            _egressLog('$id 兜底试「$node」: 探针地址受限，跳过判定');
+            continue;
+          }
+          if (fallbackMs <= 0) {
             rt.pool.dead.add(node);
             _egressLog('$id 兜底试「$node」: 健康地址不通');
             continue;
@@ -6335,6 +6685,12 @@ if (\$p.CommandLine -like '*instances*$instId*') {
           if (rt.metrics.exitIp.isEmpty) {
             rt.pool.dead.add(node);
             _egressLog('$id 兜底试「$node」: 出口 IP 拿不到');
+            continue;
+          }
+          if (_mutexExitCollides(id, rt.metrics.exitIp)) {
+            _egressLog(
+              '$id 兜底试「$node」: 出口 ${rt.metrics.exitIp} 已被其它端口占用（互斥），换下一个',
+            );
             continue;
           }
           final tag = regionOf(node);
@@ -6595,6 +6951,9 @@ if (\$p.CommandLine -like '*instances*$instId*') {
   @override
   void dispose() {
     _timer?.cancel();
+    _accrueRunTime();
+    unawaited(_saveRunTotals());
+    clock.dispose();
     tick.dispose();
     for (final rt in runtimes.values) {
       if (rt.pid > 0) killPid(rt.pid);

@@ -363,7 +363,7 @@ class _SiteProbeCardState extends State<_SiteProbeCard> {
         ? (result?.status != null && result != null && result.status > 0
               ? 'HTTP ${result.status}'
               : '')
-        : result.error;
+        : L.err(result.error);
     final detail = stopped
         ? L.s('端口已停止 · 不算站点不通')
         : otherPort
@@ -709,7 +709,7 @@ class _PortSiteProbeCardState extends State<_PortSiteProbeCard> {
         ),
       );
       return (r != null && !r.ok && r.error.isNotEmpty)
-          ? Tooltip(message: r.error, child: row)
+          ? Tooltip(message: L.err(r.error), child: row)
           : row;
     }
 

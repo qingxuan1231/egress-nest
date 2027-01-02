@@ -313,7 +313,7 @@ class _SiteRulesCardState extends State<_SiteRulesCard> {
       });
       toast(context, L.f('已保存 {0} 条网站规则（重复项已合并）', [_rules.length]));
     } catch (err) {
-      if (mounted) toast(context, err.toString(), error: true);
+      if (mounted) toast(context, L.err(err.toString()), error: true);
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -1217,7 +1217,7 @@ class _PoolSettingsState extends State<_PoolSettings> {
                           leadingGap: true,
                           title: '${i + 1}. ${subDisplay(profile.name)}',
                           subtitle: error.isNotEmpty
-                              ? error
+                              ? L.err(error)
                               : L.f('{0} 个节点{1}', [
                                   nodes,
                                   dups > 0 ? ' · ' + L.s('去重丢') + ' $dups' : '',

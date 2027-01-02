@@ -15,6 +15,7 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 import 'package:yaml/yaml.dart';
 
+import 'l10n.dart';
 import 'models.dart';
 import 'store.dart';
 
@@ -141,7 +142,33 @@ const Map<String, String> kRegionLabels = {
   kRegionOther: '其他',
 };
 
-String regionLabel(String code) => kRegionLabels[code] ?? code;
+const Map<String, String> _kRegionLabelsJa = {
+  '香港': '香港',
+  '日本': '日本',
+  '新加坡': 'シンガポール',
+  '美国': 'アメリカ',
+  '台湾': '台湾',
+  '韩国': '韓国',
+  '英国': 'イギリス',
+  '德国': 'ドイツ',
+  '俄罗斯': 'ロシア',
+  '加拿大': 'カナダ',
+  '澳大利亚': 'オーストラリア',
+  '法国': 'フランス',
+  '荷兰': 'オランダ',
+  '印度': 'インド',
+  '土耳其': 'トルコ',
+  '马来西亚': 'マレーシア',
+  '泰国': 'タイ',
+  '越南': 'ベトナム',
+  '其他': 'その他',
+};
+
+String regionLabel(String code) {
+  final base = kRegionLabels[code] ?? code;
+  if (L.isJa) return _kRegionLabelsJa[base] ?? base;
+  return base;
+}
 
 /// 地区识别顺序：国旗 → 中文/英文长词 → 两字母缩写（按 token 精确匹配，避免 "us" 命中 "plus"）
 String regionOf(String nodeName) {
@@ -250,7 +277,10 @@ class PoolNode {
       _dig(raw, ['tls-opts', 'sni']),
       _dig(raw, ['reality-opts', 'server-name']),
     ]);
-    final network = _pick([raw['network'], _dig(raw, ['tls-opts', 'network'])]);
+    final network = _pick([
+      raw['network'],
+      _dig(raw, ['tls-opts', 'network']),
+    ]);
     final path = _pick([
       raw['ws-path'],
       raw['grpc-service-name'],

@@ -1,4 +1,4 @@
-/// 极简三语（简中 / 繁中 / 英）文案层。
+/// 极简四语（简中 / 繁中 / 英 / 日）文案层。
 ///
 /// 为什么不用 intl/.arb：本项目文案九成是中文，做全量 i18n 会引入大量机器
 /// key 和 .arb 文件，改一处文案要动三个文件。这里以中文为基准：
@@ -8,6 +8,7 @@
 /// 查不到就原样回落中文——漏翻不会崩，也不会出现 key 找不到的方块。
 library;
 
+import 'l10n_err.dart';
 import 'l10n_table.dart';
 
 class L {
@@ -17,18 +18,21 @@ class L {
 
   static bool get isEn => lang == 'en';
   static bool get isHant => lang == 'zh-hant';
+  static bool get isJa => lang == 'ja';
 
   static String get label => switch (lang) {
     'en' => 'English',
     'zh-hant' => '繁體中文',
+    'ja' => '日本語',
     _ => '简体中文',
   };
 
-  /// [zh] 必填（基准），[hant]/[en] 缺省回落中文
-  static String t(String zh, {String? hant, String? en}) {
+  /// [zh] 必填（基准），[hant]/[en]/[ja] 缺省回落中文
+  static String t(String zh, {String? hant, String? en, String? ja}) {
     return switch (lang) {
       'en' => en ?? kL10nEn[zh] ?? zh,
       'zh-hant' => hant ?? kL10nHant[zh] ?? zh,
+      'ja' => ja ?? kL10nJa[zh] ?? en ?? zh,
       _ => zh,
     };
   }
@@ -38,8 +42,16 @@ class L {
     return switch (lang) {
       'en' => kL10nEn[zh] ?? zh,
       'zh-hant' => kL10nHant[zh] ?? zh,
+      'ja' => kL10nJa[zh] ?? zh,
       _ => zh,
     };
+  }
+
+  /// 运行期动态报错（端口 / 节点池 / 出口检测）本地化：目前只有日语有专门规则，
+  /// 其他语言保持原文，避免把中文节点名/技术信息误翻。
+  static String err(String raw) {
+    if (raw.isEmpty || lang != 'ja') return raw;
+    return localizeJaError(raw);
   }
 
   /// 带占位符的文案：模板里写 `{0}` `{1}`，按顺序替换。
@@ -50,6 +62,7 @@ class L {
     var text = switch (lang) {
       'en' => kL10nEnTpl[zh] ?? zh,
       'zh-hant' => kL10nHantTpl[zh] ?? zh,
+      'ja' => kL10nJaTpl[zh] ?? zh,
       _ => zh,
     };
     for (var i = 0; i < args.length; i++) {
