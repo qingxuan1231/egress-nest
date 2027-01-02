@@ -95,7 +95,7 @@ EgressNest 把这件事做成一等公民：
 
 ### 安装包（Windows）
 
-从 Releases 下载 `EgressNest-<版本>-setup.exe`，双击安装
+从 Releases 下载 `EgressNest-<版本>-x64-setup.exe`（仅支持 Windows x64，非 ARM64 原生包），双击安装
 （免管理员，装到 `%LOCALAPPDATA%\Programs\EgressNest`，
 卸载保留 `%APPDATA%\egress-nest` 下的订阅与实例配置）。
 安装包未签名，SmartScreen 提示时选「仍要运行」。

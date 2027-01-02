@@ -23,13 +23,13 @@ Var OLDINSTDIR
 Var CLEANOLD
 
 Name "${APP_NAME}"
-OutFile "EgressNest-${APP_VERSION}-setup.exe"
+OutFile "EgressNest-${APP_VERSION}-x64-setup.exe"
 InstallDir "$LOCALAPPDATA\Programs\EgressNest"
 InstallDirRegKey HKCU "${REG_INST}" "InstallDir"
 RequestExecutionLevel user
 SetCompressor /SOLID lzma
 SetCompressorDictSize 32
-BrandingText "${APP_NAME} ${APP_VERSION}"
+BrandingText "${APP_NAME} ${APP_VERSION} · Windows x64"
 
 ; 改名后口径：
 ;  - 旧名安装目录（含 Program Files 下的历史目录、自定义目录）一律迁到新目录，
